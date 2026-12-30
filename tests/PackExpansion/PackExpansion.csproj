@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net6.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../ModProject/SlimeCorralSpawn/SceneBuilder/NativeSceneIndex.cs" Link="NativeSceneIndex.cs" />
+    <Compile Include="../../ModProject/SlimeCorralSpawn/SceneBuilder/GrowerIds.cs" Link="GrowerIds.cs" />
+    <EmbeddedResource Include="../../ModProject/Catalog/native_scenes.tsv.gz" LogicalName="CRB.NativeScenes" />
+    <Compile Include="../../ModProject/SlimeCorralSpawn/AreaMaps/ExpansionDll.cs" Link="ExpansionDll.cs" />
+    <Compile Include="../../ModProject/SlimeCorralSpawn/AreaMaps/ExpansionArchive.cs" Link="ExpansionArchive.cs" />
+  </ItemGroup>
+</Project>

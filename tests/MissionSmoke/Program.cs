@@ -1,0 +1,692 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+try{
+string game=args[0];
+AppDomain.CurrentDomain.AssemblyResolve+=(_,e)=>{
+    if(new AssemblyName(e.Name).Name=="SR2MP")throw new InvalidOperationException("Unexpected RT dependency");
+    foreach(var dir in new[]{"MelonLoader/Il2CppAssemblies","MelonLoader/net6","Mods"}){
+        var path=Path.Combine(game,dir,new AssemblyName(e.Name).Name+".dll");
+        if(File.Exists(path))return Assembly.LoadFrom(path);
+    }
+    return null;
+};
+var asm=Assembly.LoadFrom(Path.GetFullPath(args[1]));
+var types=asm.GetTypes();
+const BindingFlags flags=BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Static|BindingFlags.Instance|BindingFlags.DeclaredOnly;
+Type Get(string name)=>types.Single(x=>x.Name==name);
+object Call(object target,string method,params object[] args){
+    var t=target is string type?Get(type):target.GetType();
+    return t.GetMethods(flags).Single(m=>m.Name==method&&m.GetParameters().Length==args.Length)
+        .Invoke(target is string?null:target,args);
+}
+object Load(string type,object value)=>JsonSerializer.Deserialize(JsonSerializer.Serialize(value),Get(type));
+void Check(bool ok){if(!ok)throw new InvalidDataException("Mission invariant failed");}
+void Reject(Action a){
+    try{a();}catch(TargetInvocationException ex) when(ex.InnerException is InvalidDataException or InvalidOperationException){return;}
+    throw new Exception("Invalid operation allowed");
+}
+Check(asm.GetReferencedAssemblies().Any(r=>r.Name=="Starlight"));
+var locale=Get("Loc");
+var current=locale.GetField("_cur",flags);
+locale.GetField("_loaded",flags).SetValue(null,true);
+using(var table=new StreamReader(asm.GetManifestResourceStream("CRB.Menu"))){
+    int count=0;
+    while(table.ReadLine() is string line){
+        var values=line.Replace("\\n","\n").Split('\t');
+        Check(values.Length==5&&values.All(s=>!string.IsNullOrWhiteSpace(s)));
+        for(int lang=0;lang<6;lang++){
+            current.SetValue(null,Enum.ToObject(current.FieldType,lang));
+            string actual=(string)Call("Loc","Native","es",values[0]);
+            if(actual!=(lang==0?"es":values[lang-1]))throw new Exception($"Locale {lang} mismatch for '{values[0]}' => '{actual}'");
+        }
+        count++;
+    }
+    Check(count>=597);
+    Console.WriteLine($"PASS {count} menu entries in all 6 language modes");
+}
+current.SetValue(null,Enum.ToObject(current.FieldType,1));
+var legacyText=(Dictionary<string,string[]>)locale.GetField("_t",flags).GetValue(null);
+string Slots(string s)=>string.Join(",",System.Text.RegularExpressions.Regex.Matches(s,@"\{(\d+)[^{}]*\}").Select(m=>m.Groups[1].Value).Distinct().OrderBy(x=>x));
+var gaps=legacyText.Where(kv=>kv.Value.Length!=6||kv.Value.Any(string.IsNullOrWhiteSpace)||kv.Value.Select(Slots).Distinct().Count()!=1).Select(kv=>kv.Key).ToList();
+if(gaps.Count>0)throw new Exception("Missing locales or format arguments "+string.Join(", ",gaps));
+Console.WriteLine($"PASS {legacyText.Count} legacy keys with 6 translations and matching format arguments");
+foreach(var (device,family) in new[]{("DualSenseGamepadHID","PlayStation"),("DualShock4","PlayStation"),
+    ("SwitchProControllerHID","Nintendo"),("XInputControllerWindows","Xbox"),("Steam Deck","Xbox"),("USB Gamepad","Generic")})
+    Check(Call("GamepadHelper","Identify",device).ToString()==family);
+var sections=new[]{0,1,2,3,5};
+for(int idx=0;idx<sections.Length;idx++)
+    foreach(int direction in new[]{-1,1})
+        Check((int)Call("RanchScreen","NextSection",sections[idx],direction)==sections[(idx+direction+5)%5]);
+Console.WriteLine("PASS controller families and settings navigation");
+int ShiftRgb(int rgb,int h,int s,int l)=>(int)Call("ToneShift","Transform",rgb,h,s,l);
+Check(ShiftRgb(0xff0000,120,0,0)==0x00ff00 && ShiftRgb(0x00ff00,120,0,0)==0x0000ff);
+Check(ShiftRgb(0xff0000,-120,0,0)==0x0000ff && ShiftRgb(0x808080,55,87,0)==0x808080);
+Check(ShiftRgb(0xff0000,0,-100,0)==0x808080 && ShiftRgb(0x2a79b0,0,0,100)==0xffffff);
+Check(ShiftRgb(0xffffff,0,0,-100)==0 && ShiftRgb(0x3705a2,0,0,0)==0x3705a2);
+var grade=Activator.CreateInstance(Get("ToneShift"),120,-13,17);
+var savedFinish=(string)Call("SceneFinish","Shifted","CRB.mat/Stone",grade);
+Check(Call("SceneFinish","ToneOf",savedFinish).Equals(grade));
+Check((string)Call("SceneFinish","Shifted",savedFinish,Activator.CreateInstance(Get("ToneShift")))=="CRB.mat/Stone");
+Call("SceneSelection","SetGroup",new List<string>{"a","b","b"},false);
+Call("SceneSelection","SetGroup",new List<string>{"b","c"},true);
+Check((int)Get("SceneSelection").GetProperty("Count",flags).GetValue(null)==3);
+Call("SceneSelection","Clear");
+var many=Enumerable.Range(0,10000).Select(i=>"stress-"+i).ToList();
+var timer=System.Diagnostics.Stopwatch.StartNew();
+Call("SceneSelection","SetGroup",many,false);
+Call("SceneSelection","SetGroup",many,true);
+timer.Stop();
+Check((int)Call("SceneSelection","get_Count")==many.Count && (bool)Call("SceneSelection","Contains",many[^1]));
+Call("SceneSelection","Clear");
+Check((int)Call("SceneSelection","get_Count")==0 && !(bool)Call("SceneSelection","Contains",many[0]));
+Console.WriteLine($"PASS 10000 selection IDs plus duplicate batch in {timer.Elapsed.TotalMilliseconds:F2} ms, then clear");
+Console.WriteLine("PASS relative hue, saturation, lightness, finish roundtrip and additive box selection");
+Check((int)Call("SceneThumbnailRenderer","Side","plotv7/garden")==384);
+Check((int)Call("SceneThumbnailRenderer","Side","zone/rock")==110);
+var samplePath=Path.GetTempFileName();
+try{
+    foreach(int thumbSide in new[]{110,384}){
+        var raw=new byte[thumbSide*thumbSide*4];
+        new Random(thumbSide).NextBytes(raw);
+        using(var file=File.Create(samplePath)){
+            using var bw=new BinaryWriter(file);
+            bw.Write(0x53435431u);bw.Write(thumbSide);bw.Write(thumbSide);bw.Flush();
+            using var gz=new System.IO.Compression.GZipStream(file,System.IO.Compression.CompressionLevel.Fastest,true);
+            gz.Write(raw);
+        }
+        Check(raw.SequenceEqual((byte[])Call("SceneThumbnailRenderer","ReadThumbnail",samplePath,thumbSide)));
+        Check(Call("SceneThumbnailRenderer","ReadThumbnail",samplePath,thumbSide==384?110:384)==null);
+        using(var stream=File.OpenWrite(samplePath))stream.SetLength(28);
+        Check(Call("SceneThumbnailRenderer","ReadThumbnail",samplePath,thumbSide)==null);
+    }
+}finally{File.Delete(samplePath);}
+Console.WriteLine("PASS thumbnail size, RGBA roundtrip and truncated data");
+Check(Get("ModEntry").BaseType.FullName=="MelonLoader.MelonMod");
+Check(asm.CustomAttributes.Count(a=>a.AttributeType.Name=="MelonInfoAttribute")==1);
+Check(!types.Any(t=>t.CustomAttributes.Any(a=>a.AttributeType.Name=="StarlightLoadExpansionAttribute")));
+foreach(var type in new[]{"Encounter","WorldEncounters","ModEntry","PrismCallbacks"})
+    foreach(var m in Get(type).GetMethods(flags))if(!m.ContainsGenericParameters)RuntimeHelpers.PrepareMethod(m.MethodHandle);
+Console.WriteLine("MelonMod entry point, no duplicate expansion attribute, encounter bindings PASS");
+Check(!asm.GetReferencedAssemblies().Any(r=>r.Name=="SR2MP"));
+var multiplayer=Assembly.LoadFrom(Path.Combine(game,"Mods","Starlight.dll")).GetType("Starlight.Networking.Multiplayer");
+Check(!(bool)multiplayer.GetProperty("IsInstalled").GetValue(null) && !(bool)multiplayer.GetProperty("IsClient").GetValue(null));
+Call("RanchNetwork","Tick");
+Check(!(bool)Get("RanchNetwork").GetField("subscribed",flags).GetValue(null));
+Console.WriteLine("Starlight present, no RT assembly or network subscription in offline mode PASS");
+Check((string)Call("ModDataManager","SlotKey","20261216144818_4")=="game_20261216144818_4");
+Check(Call("ModDataManager","SlotKey"," ")==null && Call("ModDataManager","SlotKey",new object[]{null})==null);
+Check((string)Call("ModDataManager","SlotKey","a/b")=="game_a_b");
+foreach(var type in new[]{"StartupTrace","ModDataManager"})
+    foreach(var m in Get(type).GetMethods(flags))if(!m.ContainsGenericParameters)RuntimeHelpers.PrepareMethod(m.MethodHandle);
+Call("StartupTrace","Reset");
+Call("StartupTrace","Mark","inactive");
+Check(!(bool)Get("StartupTrace").GetProperty("Warming",flags).GetValue(null));
+Console.WriteLine("Live save directory identity, empty slot and startup trace reset PASS");
+foreach(var type in new[]{"WorldMapLayer","OceanWorlds","WorldChart"})
+    foreach(var m in Get(type).GetMethods(flags))if(!m.ContainsGenericParameters)RuntimeHelpers.PrepareMethod(m.MethodHandle);
+var ocean=Load("AreaZoneSaveEntry",new {Name="Ocean Studio",CustomWorld=true,Origin=new[]{2600f,64f,2600f}});
+Check((bool)Call("OceanWorlds","Contains",ocean,2596.914f,2603.772f));
+Check(!(bool)Call("OceanWorlds","Contains",ocean,545.5612f,363.811f));
+Check(!(bool)Call("OceanWorlds","Contains",ocean,3624f,2600f));
+Check(!(bool)Call("OceanWorlds","Contains",Load("AreaZoneSaveEntry",new{CustomWorld=false,Origin=new[]{2600f,64f,2600f}}),2596.914f,2603.772f));
+Console.WriteLine("Ocean Studio restored coordinates, ranch, adjacent world and vanilla exclusion PASS");
+var guard=Get("SanctuaryLoad");
+var prefix=guard.GetMethod("BeforeSetModel",flags)!;
+var room=prefix.GetParameters()[0].ParameterType;
+var roomData=prefix.GetParameters()[1].ParameterType;
+var theme=roomData.GetMethod("GetTheme")!.ReturnType;
+Check(room.GetMethod("SetModel",new[]{roomData})?.ReturnType==typeof(void));
+Check(room.GetProperty("_model")?.SetMethod!=null);
+var handle=room.GetMethod("InstantiateTheme",new[]{theme,typeof(bool)})!.ReturnType;
+Check(handle.GetMethod("IsValid")?.ReturnType==typeof(bool));
+Check(room.GetMethod("OnThemeInstantiated",new[]{handle,typeof(bool)})!=null);
+foreach(var m in guard.GetMethods(flags))RuntimeHelpers.PrepareMethod(m.MethodHandle);
+foreach(bool world in new[]{false,true})
+    foreach(bool queued in new[]{false,true})
+        foreach(bool resolved in new[]{false,true})
+            Check((bool)Call("SanctuaryLoad","NeedsAsync",world,queued,resolved)==(world && resolved && !queued));
+Console.WriteLine("Sanctuary room native bindings, world-only asynchronous path and scene queue exclusion PASS");
+foreach(var type in new[]{"WorldStory","WorldMission","AreaZoneSaveEntry","MissionLog","WorldStation","MissionItems","MissionStations","WorldDemand"})
+    foreach(var m in Get(type).GetMethods(flags))if(!m.ContainsGenericParameters)RuntimeHelpers.PrepareMethod(m.MethodHandle);
+var name="Puerto de cristal";
+var original=Guid.NewGuid().ToString("N");
+var next=Guid.NewGuid().ToString("N");
+var link=Guid.NewGuid().ToString("N");
+var podId=Guid.NewGuid().ToString("N");
+var pod=new{Id=podId,Item="plort",Amount=12,Blueprint="Gadget",MissionId=link,Position=new[]{1,0,1}};
+var gordo=new{Id=Guid.NewGuid().ToString("N"),Gordo="Cotton",Position=new[]{8,0,8}};
+var draft=Load("WorldStory",new{Missions=new object[]{
+    new{Sender="A",Subject="Hola",Message="Llegaste"},
+    new{Sender="B",Subject="Puerto",Message="Llegá al puerto",Reach=true,X=18,Y=5,Z=-40,Radius=3,LinkId=link}
+}});
+var story=Call(draft,"Publish",original,name,"ALKA","Mundo original",false);
+var weather=new{Active="Rain Med State",Events=new Dictionary<string,object>{{"Rain Med State",new{Intensity=70,Rain=0x112233,Puddle=0x334455}}}};
+object Pack(string id,string title,object definition,string summary){
+    var pkg=Load("AreaMapPackage",new{Version=1,Id=id,Name=title,Author="ALKA",Description=summary,CustomWorld=true,
+        Size=new[]{512,512,512},WorldSky=123456,WorldSea=654321,Weather=weather,Story=definition,
+        Pieces=new{Encounters=JsonSerializer.Serialize(definition).Contains(link)?new object[]{pod,gordo}:Array.Empty<object>(),
+            Structures=new[]{new{DefinitionId="free_floor",Scale=1,Position=new[]{0,0,0},Rotation=new[]{0,0,0,1}}}}});
+    Reject(()=>Call("AreaMapService","SaveExpansion",pkg,null,null,null));
+    using var input=new MemoryStream((byte[])Call("AreaMapService","Write",pkg));
+    var result=((string,byte[],int,int))Call("ExpansionArchive","Build",input,null,null,null,null,null,null);
+    var path=(string)Call("ExpansionDll","Write",Path.Combine(AppContext.BaseDirectory,"fixtures"),id,result.Item2,id+".dll");
+    using var bytes=(Stream)Call("ExpansionDll","Open",path);
+    return Call("AreaMapService","ReadManifest",bytes);
+}
+var first=Pack(original,name,story,"Mundo original");
+var parts=Call(first,"get_Pieces");
+var encounters=(System.Collections.IList)Call(parts,"get_Encounters");
+Check(encounters.Count==2 && (int)Call(first,"get_PieceCount")==3);
+var linkedPod=encounters[0];
+Check((string)Call(linkedPod,"get_Blueprint")=="Gadget" && (int)Call(linkedPod,"get_Amount")==12);
+Check((string)Call(encounters[1],"get_Gordo")=="Cotton" && (bool)Call(encounters[1],"Valid"));
+Check((bool)Call("Encounter","ValidId","area_encounter_"+original+"_1"));
+Check(!(bool)Call("Encounter","ValidId","area_encounter_wrong_1"));
+Check(!(bool)Call(Load("Encounter",new{Id=podId,Position=pod.Position,Item="pink",Amount=21}),"Valid"));
+Check(!(bool)Call(Load("Encounter",new{Id=podId,Position=pod.Position,Gordo="g",Blueprint="x"}),"Valid"));
+Check(!(bool)Call(Load("Encounter",new{Id=podId,Position=pod.Position}),"Valid"));
+Reject(()=>Call("AreaMapService","ValidateNetwork",parts,true));
+Call("AreaMapService","ValidateNetwork",parts,false);
+var done=Load("ModSaveData",new{Encounters=new object[]{
+    new{Id=podId,Item="plort",Amount=12,Dispensed=12,Done=true,Position=pod.Position},
+    new{Id=gordo.Id,Gordo="Cotton",Fed=8,Position=gordo.Position}}});
+Call("AreaMapService","ValidateNetwork",done,false);
+Reject(()=>Call("AreaMapService","ValidateNetwork",Load("ModSaveData",new{Encounters=new[]{pod,pod}}),false));
+var finishedWorld=JsonSerializer.SerializeToNode(first);
+finishedWorld["Pieces"]=JsonSerializer.SerializeToNode(done);
+Reject(()=>Call("AreaMapService","Write",Load("AreaMapPackage",finishedWorld)));
+Console.WriteLine("Pod + blueprint, Gordo, host-only network, runtime progress, fresh world DLL PASS");
+var fake=JsonSerializer.SerializeToNode(first);
+fake["LocalStudio"]=true;
+var external=Load("AreaMapPackage",fake);
+Check(!(bool)Get("AreaMapPackage").GetField("LocalStudio",flags).GetValue(external));
+var studio=Load("AreaZoneSaveEntry",new{PackageId=original,CustomWorld=true,LocalStudio=true,Story=draft});
+Check(!(bool)Call(studio,"get_Published"));
+Call(studio,"ValidateStory");
+Console.WriteLine("Local studio persists, DLL cannot grant itself editing access PASS");
+var imported=Call("WorldStory","From",first);
+var zone=Load("AreaZoneSaveEntry",new{Id="zone",PackageId=original,CustomWorld=true,Story=imported,Origin=new[]{2600,64,2600},Size=new[]{512,512,512}});
+Check((bool)Call(zone,"get_Published"));
+Check(!(bool)Call(linkedPod,"Available",zone));
+Check((bool)Call(zone,"ReadMission",0));
+Check(!(bool)Call(zone,"ReadMission",0));
+Check(!(bool)Call(zone,"Visit",18f,5f,-40f));
+Check(!(bool)Call(linkedPod,"Available",zone));
+Check((bool)Call(zone,"ReadMission",1));
+Check((bool)Call(linkedPod,"Available",zone));
+Check(!(bool)Call(zone,"Visit",18f,9f,-40f));
+var data=Load("ModSaveData",new{AreaZones=new[]{zone}});
+Call("AreaMapService","ValidateNetwork",data,false);
+var packet=Load("RanchPacket",new{Revision=3,Rows=new Dictionary<string,string>{{"zzone",JsonSerializer.Serialize(zone)}}});
+var frames=(string[])Call(packet,"Split",2048);
+var receiver=Activator.CreateInstance(Get("RanchPacket").GetNestedType("Receiver",flags));
+object received=null;
+for(int i=0;i<frames.Length;i++)received=Call(receiver,"Receive",3,i,frames.Length,frames[i],1.0,2048);
+var rows=(Dictionary<string,string>)Call(received,"get_Rows");
+var guest=JsonSerializer.Deserialize(rows["zzone"],Get("AreaZoneSaveEntry"));
+Call(guest,"ValidateStory");
+Check((bool)Call(guest,"Visit",18f,5f,-40f));
+Check(!(bool)Call(guest,"Visit",18f,5f,-40f));
+Check((int)Call(guest,"get_Completed")==2);
+Check((bool)Call(linkedPod,"Available",guest));
+Call(guest,"RestartStory");
+Check(!(bool)Call(linkedPod,"Available",guest));
+Check((bool)Call(Load("Encounter",new{Item="x",Position=pod.Position}),"Available",guest));
+Console.WriteLine("Linked pods hidden until acceptance, visible after completion, hidden on restart PASS");
+Console.WriteLine("Mission workflow, save data, packet relay, duplicate and distance checks PASS");
+var revision=Call(imported,"Publish",next,"Puerto II","Otra persona","Cambios",true);
+var second=Pack(next,"Puerto II",revision,"Cambios");
+var json=JsonSerializer.SerializeToNode(second);
+var meta=json["Story"];
+Check(meta["OriginalId"].GetValue<string>()==original && meta["OriginalName"].GetValue<string>()==name);
+Check(meta["Creator"].GetValue<string>()=="ALKA" && meta["Description"].GetValue<string>()=="Mundo original");
+Check(meta["Contributors"][0].GetValue<string>()=="Otra persona" && json["Description"].GetValue<string>()=="Cambios");
+Check(meta["Missions"].ToJsonString()==JsonSerializer.SerializeToNode(story)["Missions"].ToJsonString());
+Check(json["Completed"]==null && meta["Completed"]==null && json["Pieces"]["AreaZones"].AsArray().Count==0);
+Check(json["WorldSky"].GetValue<int>()==123456 && json["WorldSea"].GetValue<int>()==654321);
+Check(json["Weather"]["Events"]["Rain Med State"]["Puddle"].GetValue<int>()==0x334455);
+Check(JsonSerializer.SerializeToNode(story)["Contributors"].AsArray().Count==0);
+Console.WriteLine("Two DLLs, consent gate, preserved origin, revision, weather and fresh progress PASS");
+json["Author"]="Override";
+Reject(()=>Call("AreaMapService","Write",Load("AreaMapPackage",json)));
+meta["Missions"][0]["Radius"]=99;
+Reject(()=>Call(Load("WorldStory",meta),"Validate",true));
+Call(guest,"set_Completed",999);
+Reject(()=>Call(guest,"ValidateStory"));
+Console.WriteLine("Invalid credits, out-of-range mission and impossible progress rejected PASS");
+var terminal=Guid.NewGuid().ToString("N");
+var dispatch=Load("WorldStory",new{
+    Stations=new[]{new{Id=terminal,Name="Puerto",X=-42,Y=0,Z=128,Yaw=90}},
+    Missions=new object[]{
+        new{Sender="A",Subject="Pedido",Message="Recursos",StationId=terminal,RancherId="r1",
+            Needs=new[]{new{Item="plort",Amount=2},new{Item="fruit",Amount=1},new{Item="slime",Amount=1}}},
+        new{Sender="B",Subject="Listo",Message="Gracias",StationId=terminal,RancherId="r2",DelayMinutes=90}
+    }
+});
+var source=Call(dispatch,"Publish",original,name,"ALKA","Mundo original",false);
+var saved=Call("WorldStory","From",Pack(original,name,source,"Mundo original"));
+var play=Load("AreaZoneSaveEntry",new{CustomWorld=true,PackageId=original,Story=saved});
+Call(play,"ValidateStory");
+bool Give(string id)=>(bool)Call(play,"Deposit",terminal,0,id);
+Check(!Give("fruit") && (bool)Call(play,"ReadMission",0));
+Check(!(bool)Call(play,"Deposit","wrong",0,"fruit") && !Give("other"));
+Check(Give("plort") && Give("slime") && !Give("slime"));
+var progress=JsonSerializer.SerializeToNode(play);
+play=Load("AreaZoneSaveEntry",progress);
+Call(play,"ValidateStory");
+Check(Give("fruit") && Give("plort") && !Give("plort"));
+Check((int)Call(play,"get_Completed")==1);
+Call(play,"set_ReadyAt",100d);
+play=Load("AreaZoneSaveEntry",play);
+Call(play,"ValidateStory");
+Check(!(bool)Call(play,"ReadMission",1) && !(bool)Call(play,"Release",99d));
+Check((bool)Call(play,"Release",100d) && (bool)Call(play,"ReadMission",1));
+Check((int)Call(play,"get_Completed")==2);
+Call(play,"RestartStory");
+Call(play,"ValidateStory");
+Check((int)Call(play,"get_Completed")==0 && !Give("fruit"));
+progress["Delivered"][0]=3;
+Reject(()=>Call(Load("AreaZoneSaveEntry",progress),"ValidateStory"));
+var bad=JsonSerializer.SerializeToNode(saved);
+bad["Missions"][0]["Needs"][1]["Item"]="plort";
+Reject(()=>Call(Load("WorldStory",bad),"Validate",true));
+bad=JsonSerializer.SerializeToNode(saved);
+bad["Stations"].AsArray().Clear();
+Reject(()=>Call(Load("WorldStory",bad),"Validate",true));
+Console.WriteLine("Intercom DLL, partial deliveries, wrong items, limits, cooldown and restart PASS");
+var parallel=Load("AreaZoneSaveEntry",new{Story=new{
+    Stations=new[]{new{Id=terminal,Name="Intercom 1"}},
+    Missions=new object[]{
+        new{Sender="Viktor",Subject="A",Message="A",StationId=terminal,RancherId="r1",Needs=new[]{new{Item="wax",Amount=2}}},
+        new{Sender="Ogden",Subject="B",Message="B",StationId=terminal,RancherId="r2",Needs=new[]{new{Item="hen",Amount=1}}},
+        new{Sender="Ogden",Subject="C",Message="C",StationId=terminal,RancherId="r2",Continuation=true}
+    }
+}});
+Check(!(bool)Call(parallel,"SwitchTo",2));
+Check((bool)Call(parallel,"ReadMission",0) && (bool)Call(parallel,"Deposit",terminal,0,"wax"));
+Check((bool)Call(parallel,"SwitchTo",1) && (bool)Call(parallel,"ReadMission",1));
+parallel=Load("AreaZoneSaveEntry",parallel);
+Call(parallel,"ValidateStory");
+Check((bool)Call(parallel,"Active",0) && (bool)Call(parallel,"Active",1));
+Check((string)Call(Call(parallel,"get_Pending"),"get_Sender")=="Ogden");
+Check(!(bool)Call(parallel,"Deposit",terminal,1,"wax") && (bool)Call(parallel,"Deposit",terminal,1,"hen"));
+Check((bool)Call(parallel,"ReadMission",2) && (int)Call(parallel,"CountAt",0,0)==1);
+Call(parallel,"ValidateStory");
+Check((bool)Call(parallel,"Deposit",terminal,0,"wax") && (int)Call(parallel,"get_Completed")==3);
+Console.WriteLine("Intercom concurrent orders, reload, dependencies and out-of-order completion PASS");
+if(args.Length>2){
+    var slots=JsonNode.Parse(File.ReadAllText(args[2]))["AreaZones"].AsArray();
+    foreach(var slot in slots){
+        var zoneCopy=Load("AreaZoneSaveEntry",slot);
+        Call(zoneCopy,"ValidateStory");
+        var missions=slot["Story"]?["Missions"]?.AsArray();
+        if(missions==null || missions.Count<2)continue;
+        int focus=(int)Call(zoneCopy,"get_Step");
+        if(focus>=missions.Count)continue;
+        var before=JsonSerializer.Serialize(zoneCopy);
+        for(int i=0;i<missions.Count;i++){
+            if(i==focus || missions[i]["StationId"]?.ToString()!=missions[focus]["StationId"]?.ToString() ||
+               !(bool)Call(zoneCopy,"SwitchTo",i))continue;
+            zoneCopy=Load("AreaZoneSaveEntry",zoneCopy);
+            Call(zoneCopy,"ValidateStory");
+            var selected=Call(zoneCopy,"get_Pending");
+            Check((string)Call(selected,"get_RancherId")==missions[i]["RancherId"]?.ToString());
+            Check((bool)Call(zoneCopy,"SwitchTo",focus));
+            Check(JsonNode.Parse(before).ToJsonString()==JsonSerializer.Serialize(zoneCopy));
+            Console.WriteLine($"Saved intercom {missions[focus]["Sender"]} -> {missions[i]["Sender"]} -> original progress PASS");
+        }
+    }
+}
+var chart=Get("WorldChart");
+int Biome(string zone,bool grass)=>(int)Call("WorldChart","BiomeColor",zone,"",grass);
+Check(Biome("zoneStrand",true)!=Biome("zoneFields",true));
+Check(Biome("zonePowderfall",false)!=Biome("zoneEmber",false));
+Check((bool)Call("WorldChart","IceCrown","icetree01_bare_0"));
+Check((int)Call("WorldChart","NaturalColor",0x328abb,0x745266,true,false,false)==0x328abb);
+Check((bool)Call("WorldChart","IsCrystal","iceshard06"));
+Check((int)Call("WorldChart","NaturalColor",0x56d4ff,0xbbbbbb,false,true,false)==0x56d4ff);
+Check((int)Call("WorldChart","NaturalColor",0xb1acce,0x806bad,false,false,false)==0x806bad);
+var ridgeFixture=new Dictionary<int,(float y,int color)>();
+for(int j=0;j<12;j++)for(int i=0;i<40;i++)
+    ridgeFixture[(j+25)*100+i+20]=(20-Math.Abs(j-5)*2,j==5?0x277cf97:0x1b1acce);
+Check(!(bool)Call("WorldChart","ShadeRidge",ridgeFixture,100,30f,100f));
+Check((bool)Call("WorldChart","ShadeRidge",ridgeFixture,100,100f,100f));
+Check(ridgeFixture.Count==480 && ridgeFixture[3020].y==20 && ridgeFixture.Values.All(v=>v.color>>24==9));
+Check(ridgeFixture[3020].color!=ridgeFixture[2520].color);
+Console.WriteLine("Biome, ice crown, mineral colors and selective ridge relief PASS");
+AppDomain.CurrentDomain.SetData("CustomRanchBuilder.ChartDirectory",Path.Combine(AppContext.BaseDirectory,"fixtures","charts"));
+var climate=chart.GetNestedType("Climate",flags);
+var shapes=Activator.CreateInstance(typeof(List<>).MakeGenericType(chart.GetNestedType("Footprint",flags)));
+int[] Draw(int clouds,int intensity)=>(int[])Call("WorldChart","Draw",shapes,650f,600f,
+    Activator.CreateInstance(climate,0x135789,clouds,0x111177,intensity));
+var clear=Draw(0xFF8855,0);
+var changed=Draw(0x334455,0);
+var rain=Draw(0x334455,100);
+var mid=clear.Length/2+(int)Math.Sqrt(clear.Length)/2;
+Check(clear[0]==0xFF8855 && changed[0]==0x334455 && clear[mid]==changed[mid]);
+Check(rain[0]!=changed[0] && rain[mid]!=changed[mid]);
+Console.WriteLine("World map cloud edges, independent water and weather changes PASS");
+var footprint=chart.GetNestedType("Footprint",flags);
+object Kind(string key)=>Call("WorldChart","Identify",key.ToLowerInvariant());
+int Pigment(string key,int rgb)=>(int)Call("WorldChart","SurfaceTint",Kind(key),rgb);
+int Blue(int c)=>c&255;
+int Green(int c)=>c>>8&255;
+int Red(int c)=>c>>16&255;
+foreach(var sandName in new[]{"moundSand01b","envReefSand01","moundSand_Transition","envReefSand01_transitionWet","dune02"}){
+    int sandColor=Pigment(sandName,0x32bd6a);
+    Check(Red(sandColor)>Green(sandColor)&&Green(sandColor)>Blue(sandColor));
+}
+Check(Kind("envReefSand01_transitionWet").ToString()=="WetTransition");
+Check(Kind("SandyYellowCoral").ToString()=="Normal");
+Check(Kind("PlatformRoundMoss").ToString()=="Moss");
+Check(Kind("objdecoFieldsFlowers01").ToString()=="Flower");
+Check(Kind("FlowerLampPink").ToString()=="Normal");
+Check((int)Call("WorldChart","Bloom","indigoflowers",null)==0xb398ff);
+Console.WriteLine("Dry sand, wet transitions, moss, flower colors and prop exclusions PASS");
+Check(Call("WorldChart","TerrainKind","zoneStrand_Area5","rockLayered05 · 76337adf").ToString()=="Sand");
+Check(Call("WorldChart","TerrainKind","zoneFields_Area3","rocklayered07").ToString()=="Normal");
+Console.WriteLine("Strand layered beach vs Fields rock PASS");
+void VerifyLocalTiles(object snapshot,bool fixture){
+    var zoneType=Get("AreaZoneSaveEntry");
+    var entries=Activator.CreateInstance(typeof(List<>).MakeGenericType(zoneType));
+    var tiles=(System.Collections.IDictionary)Activator.CreateInstance(typeof(Dictionary<,>).MakeGenericType(zoneType,Get("ModSaveData")));
+    var before=JsonSerializer.Serialize(snapshot);
+    Call("WorldMapLayer","CollectAreas",snapshot,entries,tiles);
+    Check(JsonSerializer.Serialize(snapshot)==before);
+    var ids=new HashSet<string>();
+    foreach(var value in tiles.Values){
+        var local=JsonNode.Parse(JsonSerializer.Serialize(value));
+        foreach(string list in new[]{"SceneModels","Structures","Polygons"})
+            foreach(var row in local[list].AsArray())Check(ids.Add(row["UniqueId"].ToString()));
+    }
+    if(fixture)Check(ids.SetEquals(new[]{"tree","sand","wall","floor"}));
+    else Console.WriteLine($"Unzoned save objects {ids.Count}, local tiles {tiles.Count}");
+}
+VerifyLocalTiles(Load("ModSaveData",new{
+    AreaZones=new[]{new{Id="exp",Origin=new[]{0,0,0},Size=new[]{100,100,100},CustomWorld=false},
+        new{Id="studio",Origin=new[]{2600,64,2600},Size=new[]{512,512,512},CustomWorld=true}},
+    SceneModels=new[]{new{UniqueId="tree",Position=new[]{563,19,351}},new{UniqueId="sand",Position=new[]{556,21,326}},
+        new{UniqueId="area_scene_exp_1",Position=new[]{-100,1,250}},new{UniqueId="studioTree",Position=new[]{2572,65,2582}},
+        new{UniqueId="inside",Position=new[]{12,4,13}}},
+    Structures=new[]{new{UniqueId="wall",Position=new[]{-410,4,-300}}},
+    Polygons=new[]{new{UniqueId="floor",Verts=new[]{-100,2,2,-103,2,3,-104,2,4}}}
+}),true);
+Console.WriteLine("Unzoned buildings, models and floors without duplicate expansion or world rows PASS");
+for(int mask=0;mask<64;mask++){
+    bool bit(int i)=>(mask&(1<<i))!=0;
+    Check((bool)Call("ChartStartup","Ready",bit(0),bit(1),bit(2),bit(3),bit(4),bit(5))==(mask==37));
+}
+Console.WriteLine("Native loading readiness across 64 save, network, model, plot, building and map states PASS");
+int snow=Pigment("iceSnowPile01",0xa3a5be);
+Check(Blue(snow)>239 && Green(snow)>220 && Red(snow)>205);
+int ice=Pigment("IceShard01",0xf5c859);
+Check(Blue(ice)>230 && Blue(ice)>Red(ice)+105);
+Check(Pigment("labyBlock_Block01",0xddd7ca)==Pigment("labyBlock_Block01",0x78778a));
+Check(Pigment("rockFields08",0x8855aa)==0x8855aa);
+var blueRock=Enumerable.Repeat(0x3369aa,160).Concat(Enumerable.Repeat(0xefbe64,96)).ToArray();
+int albedo=(int)Call("WorldChart","RockAlbedo",0xefbe64,blueRock);
+Check(Blue(albedo)>Red(albedo)+60);
+Check((int)Call("WorldChart","RockAlbedo",0xefbe64,Enumerable.Repeat(0xefbe64,256).ToArray())==0xefbe64);
+Check(!(bool)Call("WorldChart","IceCrown","auroraicetree"));
+int[] ProjectStyle(string key,int rgb,bool crystals=false){
+    var obj=Activator.CreateInstance(footprint,0f,0f,5f,5f,0f,Pigment(key,rgb),true,1);
+    footprint.GetProperty("Style",flags).SetValue(obj,Kind(key));
+    footprint.GetProperty("Crystal",flags).SetValue(obj,crystals);
+    var group=Activator.CreateInstance(shapes.GetType());
+    ((System.Collections.IList)group).Add(obj);
+    var samples=new Dictionary<int,(float y,int color)>();
+    for(int j=0;j<10;j++)for(int i=0;i<10;i++)
+        samples[(j+10)*32+i+10]=(j,Pigment(key,rgb)|(crystals?0x4000000:0));
+    Call("WorldChart","FinishProjection",group,samples,32,10f,10f);
+    return samples.Values.Select(p=>p.color&0xffffff).ToArray();
+}
+var aurora=ProjectStyle("AuroraIceTree",0x328abb);
+Check(aurora.Any(c=>Green(c)>Red(c)+50) && aurora.Any(c=>Red(c)>Green(c)+50));
+var carousel=ProjectStyle("CarouselPrismatic",2817891-1);
+Check(carousel.All(c=>Blue(c)>Green(c) && Blue(c)>Red(c)));
+var prism=ProjectStyle("labyrinthCoreRadiantShardPile_01",0xffc16f,true);
+Check(prism.Distinct().Count()>=5 && prism.Any(c=>Blue(c)>Red(c)+60) && prism.Any(c=>Red(c)>Green(c)+35));
+Check(ProjectStyle("IceCube01",0xaaaaaa,true).Length>140);
+Console.WriteLine("Snow, blue ice, prismatic piles, smooth slabs, AuroraIceTree and CarouselPrismatic PASS");
+var piece=Activator.CreateInstance(footprint,0f,0f,32f,32f,0f,0xee546b,false,2);
+footprint.GetProperty("Points",flags).SetValue(piece,new float[]{-16,5,-16,16,5,-16,-16,5,16});
+footprint.GetProperty("Indices",flags).SetValue(piece,new[]{0,1,2});
+((System.Collections.IList)shapes).Add(piece);
+var painted=Draw(0xFF8855,0);
+int side=(int)Math.Sqrt(painted.Length);
+Check(painted[mid-12*side-12]!=clear[mid-12*side-12] && painted[mid+12*side+12]==clear[mid+12*side+12]);
+Console.WriteLine("Triangular chart outline, no bounding-box fill PASS");
+var localOverlay=(int[])Call("WorldChart","Atlas","test/base/@local/2/1",shapes,100f,100f,Activator.CreateInstance(climate),true,null);
+Check(localOverlay.Length==768*768 && localOverlay[360*768+360]!=0 && localOverlay[420*768+420]==0);
+Check(localOverlay.All(c=>(c>>24)==0));
+Console.WriteLine("Local map tile geometry and transparent ground outside the model PASS");
+var mapped=Activator.CreateInstance(footprint,0f,0f,32f,32f,0f,0x808080,false,2);
+footprint.GetProperty("Points",flags).SetValue(mapped,new float[]{-16,5,-16,16,5,-16,-16,5,16});
+footprint.GetProperty("Indices",flags).SetValue(mapped,new[]{0,1,2});
+footprint.GetProperty("UV",flags).SetValue(mapped,new float[]{0,0,1,0,0,1});
+footprint.GetProperty("Pattern",flags).SetValue(mapped,Enumerable.Range(0,256).Select(i=>i%16<8?0xff0000:0x0000ff).ToArray());
+((System.Collections.IList)shapes)[0]=mapped;
+var uvMap=(int[])Call("WorldChart","DrawOverlay",shapes,100f,100f);
+int uvSide=(int)Math.Sqrt(uvMap.Length),basePixel=(uvSide/2-160)*uvSide+uvSide/2;
+Check(Red(uvMap[basePixel-80])>Blue(uvMap[basePixel-80]) && Blue(uvMap[basePixel+80])>Red(uvMap[basePixel+80]));
+Console.WriteLine("Per-triangle albedo sampling at UV coordinates PASS");
+footprint.GetProperty("Source",flags).SetValue(mapped,"fixed-surface");
+int[] PaintMap(int color){
+    footprint.GetProperty("Pattern",flags).SetValue(mapped,Enumerable.Repeat(color,256).ToArray());
+    ((System.Collections.IList)shapes)[0]=mapped;
+    return (int[])Call("WorldChart","Atlas","test/base/@local/3/1",shapes,100f,100f,Activator.CreateInstance(climate),true,null);
+}
+int paintPixel=360*768+360;
+var redMap=PaintMap(0xff0000);
+var blueMap=PaintMap(0x0000ff);
+Check(Red(redMap[paintPixel])>Blue(redMap[paintPixel]) && Blue(blueMap[paintPixel])>Red(blueMap[paintPixel]));
+Check(blueMap.SequenceEqual(PaintMap(0x0000ff)));
+Console.WriteLine("Equal-detail map texture change and cache reuse PASS");
+footprint.GetProperty("Stone",flags).SetValue(piece,true);
+((System.Collections.IList)shapes)[0]=piece;
+var overlay=(int[])Call("WorldChart","DrawOverlay",shapes,100f,100f);
+Check(overlay[0]==0 && overlay.Any(c=>c!=0) && overlay.Any(c=>c!=0 && Math.Abs((c>>16)-(c&255))<40));
+Console.WriteLine("Transparent expansion map and stone edges PASS");
+footprint.GetProperty("Sea",flags).SetValue(piece,5.1f);
+((System.Collections.IList)shapes)[0]=piece;
+Check(((int[])Call("WorldChart","DrawOverlay",shapes,100f,100f)).All(c=>c==0));
+footprint.GetProperty("Points",flags).SetValue(piece,new float[]{-16,0,-16,16,12,-16,-16,0,16});
+((System.Collections.IList)shapes)[0]=piece;
+var coast=(int[])Call("WorldChart","DrawOverlay",shapes,100f,100f);
+Check(coast.Any(c=>c!=0) && coast.Count(c=>c!=0)<overlay.Count(c=>c!=0)/2);
+Check(coast.SequenceEqual((int[])Call("WorldChart","DrawOverlay",shapes,100f,100f)));
+Console.WriteLine("Submerged triangle, sloped coast and repeated layers PASS");
+var partsList=(System.Collections.IList)shapes;
+var bank=(float)Call("WorldChart","BankLevel",0f,new List<float>{-10f,-4.62f,-4.7f,-4.65f});
+Check(bank< -5 && bank> -6);
+object GroundTest(float height,bool cover){
+    var obj=Activator.CreateInstance(footprint,0f,0f,32f,32f,0f,0xb1acce,false,0);
+    footprint.GetProperty("Points",flags).SetValue(obj,new float[]{-16,height,-16,16,height,-16,-16,height,16});
+    footprint.GetProperty("Indices",flags).SetValue(obj,new[]{0,1,2});
+    footprint.GetProperty("Floor",flags).SetValue(obj,true);
+    footprint.GetProperty("Stone",flags).SetValue(obj,true);
+    footprint.GetProperty("Cap",flags).SetValue(obj,0x77cf97);
+    footprint.GetProperty("Sea",flags).SetValue(obj,bank);
+    footprint.GetProperty("Cover",flags).SetValue(obj,cover);
+    return obj;
+}
+int TestBank(){
+    var img=(int[])Call("WorldChart","DrawOverlay",shapes,100f,100f);
+    int n=(int)Math.Sqrt(img.Length);
+    return img[(n/2-64)*(n+1)];
+}
+partsList[0]=GroundTest(bank-.1f,false);
+var grassy=TestBank();
+{
+    var summit=GroundTest(3f,false);
+    footprint.GetProperty("Cap",flags).SetValue(summit,0xeef2f0);
+    footprint.GetProperty("Pattern",flags).SetValue(summit,Enumerable.Repeat(0x121122,256).ToArray());
+    footprint.GetProperty("TopPattern",flags).SetValue(summit,Enumerable.Repeat(0xfafaf5,256).ToArray());
+    partsList[0]=summit;
+    int upper=TestBank();
+    Check((upper>>16&255)>165);
+    footprint.GetProperty("TopPattern",flags).SetValue(summit,Enumerable.Repeat(0x228763,256).ToArray());
+    partsList[0]=summit;
+    int vein=TestBank();
+    Check((vein>>8&255)>(vein>>16&255)+35);
+    footprint.GetProperty("Glow",flags).SetValue(summit,2);
+    partsList[0]=summit;
+    int molten=TestBank();
+    Check((molten>>16&255)>(molten&255)+50);
+    partsList[0]=GroundTest(bank-.1f,false);
+    Console.WriteLine("Upper albedo, jade detail and lava emission PASS");
+}
+Check(grassy!=0 && ((grassy>>8)&255)>(grassy>>16));
+var turfMap=(int[])Call("WorldChart","DrawOverlay",shapes,100f,100f);
+int turfSide=(int)Math.Sqrt(turfMap.Length);
+int turfRim=turfMap[((int)Math.Ceiling(.34*turfSide)+2)*turfSide+turfSide/2-64];
+Check(turfRim!=0 && (turfRim>>8&255)+12<(grassy>>8&255));
+var shard=Activator.CreateInstance(footprint,0f,0f,.02f,.02f,0f,0x56d4ff,false,1);
+footprint.GetProperty("Points",flags).SetValue(shard,new float[]{0,4,0,.02f,4,0,0,4,.02f});
+footprint.GetProperty("Indices",flags).SetValue(shard,new[]{0,1,2});
+footprint.GetProperty("Crystal",flags).SetValue(shard,true);
+partsList[0]=shard;
+var shardMap=(int[])Call("WorldChart","DrawOverlay",shapes,100f,100f);
+Check(shardMap.Count(c=>c>0 && c<=0xffffff && (c&255)>(c>>16))>=9);
+partsList[0]=GroundTest(bank-.1f,false);
+Console.WriteLine("Grass inner shadow and subpixel ice bevel PASS");
+partsList.Add(GroundTest(bank+2,true));
+Check(TestBank()==0);
+partsList[1]=GroundTest(bank-1,true);
+Check(TestBank()==grassy);
+partsList.RemoveAt(1);
+partsList[0]=GroundTest(bank-1,false);
+Check(TestBank()==0);
+Console.WriteLine("Low grass bank, submerged floor, native cover above and below PASS");
+partsList[0]=GroundTest(bank+1,false);
+var waterJoin=(int[])Call("WorldChart","DrawOverlay",shapes,100f,100f);
+int joinSize=(int)Math.Sqrt(waterJoin.Length);
+int edgeIndex=(joinSize/2-65)*joinSize+(int)Math.Floor(joinSize*.34)-1;
+Check(waterJoin[edgeIndex]!=0);
+object neighbor=GroundTest(bank+3,true);
+footprint.GetProperty("Adjacent",flags).SetValue(neighbor,true);
+footprint.GetProperty("Points",flags).SetValue(neighbor,new float[]{-30,4,-16,12,4,-16,-30,4,24});
+partsList.Add(neighbor);
+var landJoin=(int[])Call("WorldChart","DrawOverlay",shapes,100f,100f);
+Check(landJoin[edgeIndex]==0 && landJoin[edgeIndex+16]!=0);
+Check(landJoin[edgeIndex-7]==0 && waterJoin[edgeIndex-7]!=0);
+partsList.RemoveAt(1);
+Console.WriteLine("Adjacent expansion hides surf without erasing the overlapping land PASS");
+var persistentId="mission-smoke-test-fence";
+footprint.GetProperty("Source",flags).SetValue(piece,persistentId);
+footprint.GetProperty("Fine",flags).SetValue(piece,true);
+footprint.GetProperty("Thin",flags).SetValue(piece,true);
+footprint.GetProperty("Native",flags).SetValue(piece,true);
+footprint.GetProperty("Points",flags).SetValue(piece,new float[]{-10,8,0,10,8,0,-10,9,.0001f});
+partsList[0]=piece;
+var fence=(int[])Call("WorldChart","DrawOverlay",shapes,100f,100f);
+Check(fence.Any(c=>c!=0));
+footprint.GetProperty("Points",flags).SetValue(piece,null);
+footprint.GetProperty("Indices",flags).SetValue(piece,null);
+partsList[0]=piece;
+Check(fence.SequenceEqual((int[])Call("WorldChart","DrawOverlay",shapes,100f,100f)));
+footprint.GetProperty("Source",flags).SetValue(piece,persistentId+"-moved");
+partsList[0]=piece;
+Check(((int[])Call("WorldChart","DrawOverlay",shapes,100f,100f)).All(c=>c==0));
+Console.WriteLine("Thin fence remains after unloading and invalidates when moved PASS");
+footprint.GetProperty("Thin",flags).SetValue(piece,false);
+footprint.GetProperty("Elevation",flags).SetValue(piece,12f);
+partsList[0]=piece;
+Check(((int[])Call("WorldChart","DrawOverlay",shapes,100f,100f)).All(c=>c==0));
+Console.WriteLine("No synthetic silhouettes for unloaded placements PASS");
+var frame=Activator.CreateInstance(climate);
+var whole=(int[])Call("WorldChart","Atlas","test/slot1",shapes,100f,100f,frame,true,null);
+Check(whole.All(c=>c==0));
+footprint.GetProperty("Source",flags).SetValue(piece,persistentId);
+partsList[0]=piece;
+var refreshed=(int[])Call("WorldChart","Atlas","test/slot1",shapes,100f,100f,frame,true,null);
+Check(fence.SequenceEqual(refreshed));
+var diskChart=((string hash,int[] rgb))Call("WorldChart","LoadAtlas","test/slot1");
+Check(diskChart.hash.Length==64&&diskChart.rgb.SequenceEqual(refreshed));
+var otherChart=((string hash,int[] rgb))Call("WorldChart","LoadAtlas","test/slot2");
+Check(otherChart.rgb==null);
+Console.WriteLine("Compressed chart reload, change of placement and slot isolation PASS");
+Check(!(bool)Call("MissionRegions","Enough",Load("WorldMission",new{MinPlayers=2})));
+Check((bool)Call("MissionRegions","Enough",Load("WorldMission",new{})));
+Reject(()=>Call(Load("WorldMission",new{Sender="A",Message="B",Subject="C",MinPlayers=17}),"Validate"));
+Console.WriteLine("Co-op minimum, solo fallback and player limit PASS");
+var cp=Call("RanchCheckpoint","Pack","game_x",Load("ModSaveData",new{TotalPlotsPlaced=55}));
+var packed=(byte[])cp.GetType().BaseType.GetMethod("ToBytes",flags).Invoke(cp,null);
+var unpacked=cp.GetType().BaseType.GetMethods(flags).Single(m=>m.Name=="FromBytes"&&!m.IsGenericMethod).Invoke(null,new object[]{packed});
+Check(Call(unpacked,"Restore","game_y")==null && (int)Call(Call(unpacked,"Restore","game_x"),"get_TotalPlotsPlaced")==55);
+Console.WriteLine("Starlight RootSave roundtrip and slot isolation PASS");
+if(args.Length>2){
+    var originalBytes=File.ReadAllBytes(args[2]);
+    var snapshot=JsonSerializer.Deserialize(originalBytes,Get("ModSaveData"));
+    VerifyLocalTiles(snapshot,false);
+    var checkpoint=Call("RanchCheckpoint","Pack","game_test",snapshot);
+    var bytes=(byte[])checkpoint.GetType().BaseType.GetMethod("ToBytes",flags).Invoke(checkpoint,null);
+    var loadedCheckpoint=checkpoint.GetType().BaseType.GetMethods(flags).Single(m=>m.Name=="FromBytes"&&!m.IsGenericMethod).Invoke(null,new object[]{bytes});
+    Check(JsonSerializer.Serialize(snapshot)==JsonSerializer.Serialize(Call(loadedCheckpoint,"Restore","game_test")));
+    Check(originalBytes.SequenceEqual(File.ReadAllBytes(args[2])));
+    Console.WriteLine($"Starlight full real save in memory {bytes.Length} bytes, unchanged sidecar PASS");
+}
+var id1=Guid.NewGuid().ToString("N");
+var sequence=Load("WorldStory",new{
+    Stations=new[]{new{Id=terminal,Name="Intercom Ocean Studio 1",Scale=1.25}},
+    Missions=new object[]{
+        new{Sender="Viktor",Subject="Pedido",Message="Hola",StationId=terminal,RancherId="r1",LinkId=id1,
+            ConfirmDelivery=true,TimeLimit=60,Priority=3,Lines=new[]{"Dos","Tres"},
+            Needs=new[]{new{Item="dream",Amount=25},new{Item="onion",Amount=10},new{Item="hen",Amount=10}}},
+        new{Sender="Viktor",Subject="Destino",Message="Visita",StationId=terminal,RancherId="r1",
+            Continuation=true,Requires=id1,Reach=true,Radius=8}
+    }
+});
+Call(sequence,"Validate",false);
+var trial=Load("AreaZoneSaveEntry",new{PackageId=original,Story=sequence});
+Check((bool)Call(trial,"ReadMission",0) && !(bool)Call(trial,"Submit",terminal,0));
+Check(!(bool)Call(trial,"Visit",0f,0f,0f) && !(bool)Call(trial,"ReadMission",1));
+Call(trial,"set_Deadline",100d);
+Check(!(bool)Call(trial,"Expire",99d) && (bool)Call(trial,"Expire",100d));
+Check((bool)Call(trial,"ReadMission",0));
+foreach(var item in new[]{"dream","onion","hen"})
+    for(int i=0;i<(item=="dream"?25:10);i++)Check((bool)Call(trial,"Deposit",terminal,0,item));
+trial=Load("AreaZoneSaveEntry",trial);
+Call(trial,"ValidateStory");
+Check((bool)Call(trial,"CanSubmit") && !(bool)Call(trial,"Submit","wrong",0));
+Check((bool)Call(trial,"Submit",terminal,0) && !(bool)Call(trial,"Submit",terminal,0));
+Check((bool)Call(trial,"ReadMission",1));
+Call(trial,"set_WaitForExit",true);
+Check(!(bool)Call(trial,"TrackArrival",true) && !(bool)Call(trial,"TrackArrival",false));
+Check((bool)Call(trial,"TrackArrival",true) && (int)Call(trial,"get_Completed")==2);
+var addon=Load("Pack",new{Id=Guid.NewGuid().ToString("N"),Package=original,Place="Azure",Story=sequence});
+var area=Load("AreaZoneSaveEntry",new{PackageId=original});
+Check((bool)Call("MissionPacks","Merge",area,addon) && !(bool)Call("MissionPacks","Merge",area,addon));
+Check((bool)Call(area,"Protected",0) && (bool)Call(area,"Protected",1));
+Call(area,"ValidateStory");
+Console.WriteLine("25/10/10, manual submit, timer, re-entry, linked phases, mission DLL merge PASS");
+var suggestedOrder=(Array)Call("MissionSuggestion","Parse","necesito 25 dream slimes 10 cebolla extraña y 10 gallinas petreas",
+    new Dictionary<string,string>{{"slime","Dream Slime"},{"veg","Odd Onion"},{"hen","Gallina pétrea"}});
+Check(suggestedOrder?.Length==3 && (int)Call(suggestedOrder.GetValue(0),"get_Amount")==25 &&
+    (string)Call(suggestedOrder.GetValue(2),"get_Item")=="hen");
+Console.WriteLine("Ocean Studio legacy order suggestion PASS");
+var packId=(string)Call(addon,"get_Id");
+var missionResource=(string)Get("ExpansionDll").GetField("MissionResource",flags).GetRawConstantValue();
+var packPath=(string)Call("ExpansionDll","WritePayload",Path.Combine(AppContext.BaseDirectory,"fixtures"),
+    packId,JsonSerializer.SerializeToUtf8Bytes(addon),"CRB.Missions."+packId+".dll",missionResource);
+Reject(()=>Call("ExpansionDll","Open",packPath));
+using(var payload=(Stream)Call("ExpansionDll","OpenPayload",packPath,missionResource)){
+    var importedPack=JsonSerializer.Deserialize(payload,Get("Pack"));
+    Check((bool)Call("MissionPacks","Merge",Load("AreaZoneSaveEntry",new{PackageId=original}),importedPack));
+    Check(!(bool)Call("MissionPacks","Merge",Load("AreaZoneSaveEntry",new{PackageId=Guid.NewGuid().ToString("N")}),importedPack));
+}
+var publishedStory=Call(sequence,"Publish",original,"Azure","ALKA","Prueba",false);
+var expansionFixture=Load("AreaMapPackage",new{Version=1,Id=original,Name="Azure",Author="ALKA",Story=publishedStory,
+    Size=new[]{120,80,120},Pieces=new{Structures=new[]{new{DefinitionId="free_floor",Scale=1,Position=new[]{0,0,0},Rotation=new[]{0,0,0,1}}}}});
+using(var stream=new MemoryStream((byte[])Call("AreaMapService","Write",expansionFixture))){
+    var reloaded=Call("AreaMapService","ReadManifest",stream);
+    Check(JsonSerializer.Serialize(Call(reloaded,"get_Story"))==JsonSerializer.Serialize(publishedStory));
+}
+Console.WriteLine("Standalone mission PE, wrong destination, separate resource and expansion story roundtrip PASS");
+}catch(Exception ex){
+    Console.Error.WriteLine(ex);
+    Environment.ExitCode=1;
+}

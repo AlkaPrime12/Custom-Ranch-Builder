@@ -1,0 +1,17 @@
+bin/
+obj/
+Libs/
+*.dll
+*.pdb
+*.scidx
+*.scs-map
+native_scenes.tsv.gz
+*.log
+*.tmp
+.vs/
+.idea/
+__pycache__/
+*.user
+*.cache
+*.json
+!*.schema.json

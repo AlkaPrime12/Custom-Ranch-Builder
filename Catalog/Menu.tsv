@@ -1,0 +1,597 @@
+Tab cursor    ·    E color    ·    Q material    ·    Esc exit	Tab 光标 · E 颜色 · Q 材质 · Esc 退出	Tab курсор · E цвет · Q материал · Esc выход	Tab curseur · E couleur · Q matériau · Échap quitter	Tab cursor · E cor · Q material · Esc sair
+Classic	经典	Классика	Classique	Clássico
+Apply HEX	应用 HEX	Применить HEX	Appliquer HEX	Aplicar HEX
+Use six hex digits	输入六位十六进制数	Введите 6 цифр HEX	Saisir 6 chiffres HEX	Use 6 dígitos HEX
+Hue	色相	Тон	Teinte	Matiz
+Saturation	饱和度	Насыщенность	Saturation	Saturação
+Use colour	使用颜色	Применить цвет	Appliquer la couleur	Usar cor
+materials	材质	материалы	matériaux	materiais
+Name	名称	Имя	Nom	Nome
+The build will appear in your saved prefabs.	建筑将显示在已保存的预制件中。	Постройка появится среди сохранённых шаблонов.	La construction apparaîtra dans vos plans enregistrés.	A construção aparecerá nos projetos salvos.
+Save prefab	保存预制件	Сохранить шаблон	Enregistrer le plan	Salvar projeto
+Nothing here yet	这里还没有内容	Пока пусто	Rien pour le moment	Ainda não há nada
+Plots are managed by the host	地块由房主管理	Участками управляет хост	L’hôte gère les parcelles	O anfitrião gerencia os lotes
+Sure?	确定吗？	Точно?	Confirmer ?	Confirmar?
+Remove	移除	Убрать	Retirer	Remover
++ Capture build	+ 捕捉建筑	+ Снять копию	+ Capturer	+ Capturar obra
+Tips	提示	Советы	Conseils	Dicas
+pieces	部件	деталей	pièces	peças
+Material & colour	材质和颜色	Материал и цвет	Matériau et couleur	Material e cor
+Draw a rectangle	绘制矩形	Начертить прямоугольник	Tracer un rectangle	Desenhar retângulo
+Connect floor vertices	连接地板顶点	Соединить вершины пола	Relier les sommets du sol	Ligar vértices do piso
+Freehand in 3D	3D 自由绘制	Рисование в 3D	Dessin libre en 3D	Desenho livre em 3D
+Walls, stairs and bridges	墙、楼梯和桥	Стены, лестницы и мосты	Murs, escaliers et ponts	Paredes, escadas e pontes
+Materials and colours	材质和颜色	Материалы и цвета	Matériaux et couleurs	Materiais e cores
+Pick an object	选择对象	Выберите объект	Choisir un objet	Escolha um objeto
+Confirm erase	确认擦除	Подтвердить удаление	Confirmer l’effacement	Confirmar exclusão
+Place, paint and fly	放置、上色和飞行	Строить, красить и летать	Placer, peindre et voler	Colocar, pintar e voar
+Build	建造	Строить	Construire	Construir
+Liquids	液体	Жидкости	Liquides	Líquidos
+Library and cleanup   >	库和清理  >	Библиотека и очистка  >	Bibliothèque et nettoyage  >	Biblioteca e limpeza  >
+Building guide	建造指南	Руководство	Guide de construction	Guia de construção
+Library	库	Библиотека	Bibliothèque	Biblioteca
+Save models	保存模型	Сохранить модели	Enregistrer les modèles	Salvar modelos
+Reload textures	重新加载纹理	Обновить текстуры	Recharger les textures	Recarregar texturas
+Stop cache	停止缓存	Остановить	Arrêter le cache	Parar cache
+Cache catalog	缓存目录	Кэшировать каталог	Mettre en cache	Armazenar catálogo
+Cleanup	清理	Очистка	Nettoyage	Limpeza
+Clear cache	清空缓存	Очистить кэш	Vider le cache	Limpar cache
+Clear creatures	清除生物	Убрать существ	Retirer les créatures	Remover criaturas
+<   Tools	< 工具	< Инструменты	< Outils	< Ferramentas
+Confirm	确定	Подтвердить	Confirmer	Confirmar
+Color	颜色	Цвет	Couleur	Cor
+Select	选择	Выбрать	Sélectionner	Selecionar
+Pages	页面	Страницы	Pages	Páginas
+Reset	重置	Сброс	Réinitialiser	Redefinir
+Natural resources	自然资源	Природные ресурсы	Ressources naturelles	Recursos naturais
+No matches for these filters	没有符合条件的结果	Нет совпадений	Aucun résultat	Nenhum resultado
+View all	查看全部	Показать всё	Tout afficher	Ver tudo
+Model unavailable	模型不可用	Модель недоступна	Modèle indisponible	Modelo indisponível
+Appearance saved to Favorites	外观已加入收藏	Вид добавлен в избранное	Aspect ajouté aux favoris	Visual salvo nos favoritos
+Could not save	保存失败	Ошибка сохранения	Échec de sauvegarde	Falha ao salvar
+Loading zones...	正在加载区域…	Загрузка зон…	Chargement des zones…	Carregando áreas…
+Entire model	整个模型	Вся модель	Modèle entier	Modelo inteiro
+Part	部件	Деталь	Pièce	Peça
+Click to type HEX	点击输入 HEX	Нажмите для ввода HEX	Cliquer pour saisir HEX	Clique para inserir HEX
+Value	明度	Яркость	Valeur	Valor
+Original	原始	Оригинал	Original	Original
+Save to favorites	加入收藏	В избранное	Ajouter aux favoris	Adicionar aos favoritos
+Place model	放置模型	Разместить модель	Placer le modèle	Colocar modelo
+Selection	选择	Выделение	Sélection	Seleção
+<   Models	< 模型	< Модели	< Modèles	< Modelos
+Expand	展开	Развернуть	Agrandir	Expandir
++   Save to favorites	+ 加入收藏	+ В избранное	+ Ajouter aux favoris	+ Favoritar
+Click  place     Q/Z  rotate     Esc  cancel	点击放置 · Q/Z 旋转 · Esc 取消	Щелчок ставит · Q/Z поворот · Esc отмена	Clic placer · Q/Z pivoter · Échap annuler	Clique colocar · Q/Z girar · Esc cancelar
+Enter  place     3  free     Esc  cancel	Enter 放置 · 3 自由 · Esc 取消	Enter поставить · 3 свободно · Esc отмена	Entrée placer · 3 libre · Échap annuler	Enter colocar · 3 livre · Esc cancelar
+WASD fly · Look up or down · F exit	WASD 飞行 · 上下看 · F 退出	WASD полёт · Взгляд вверх/вниз · F выход	WASD voler · Regarder haut/bas · F quitter	WASD voar · Olhar acima/abaixo · F sair
+F  camera     R  look     Ctrl Z/Y  history	F 相机 · R 视角 · Ctrl Z/Y 历史	F камера · R обзор · Ctrl Z/Y история	F caméra · R vue · Ctrl Z/Y historique	F câmera · R visão · Ctrl Z/Y histórico
+Looking for models…	正在查找模型…	Поиск моделей…	Recherche de modèles…	Buscando modelos…
+Edit scene	编辑场景	Правка сцены	Modifier la scène	Editar cena
+Shapes	形状	Фигуры	Formes	Formas
+Catalog	目录	Каталог	Catalogue	Catálogo
+Place models	放置模型	Разместить модели	Placer des modèles	Colocar modelos
+Stop deleting	停止删除	Конец удаления	Arrêter la suppression	Parar de excluir
+Click a piece to delete	点击部件删除	Нажмите на деталь для удаления	Cliquer pour supprimer une pièce	Clique na peça para excluir
+Drag to select  ·  Ctrl to add	拖动选择 · Ctrl 添加	Рамка выбора · Ctrl добавить	Glisser pour choisir · Ctrl ajouter	Arraste para selecionar · Ctrl adicionar
+Hue  ·  Ctrl U	色相 · Ctrl U	Тон · Ctrl U	Teinte · Ctrl U	Matiz · Ctrl U
+Hue and saturation   ·   Ctrl U	色相和饱和度 · Ctrl U	Тон и насыщенность · Ctrl U	Teinte et saturation · Ctrl U	Matiz e saturação · Ctrl U
+Deselect	取消选择	Снять выделение	Désélectionner	Desmarcar
+< Models	< 模型	< Модели	< Modèles	< Modelos
+Compact	紧凑	Свернуть	Réduire	Compactar
+Gadget pad	装置平台	Площадка устройства	Socle de gadget	Base de dispositivo
+Choose a shape before placing.	请先选择形状。	Сначала выберите фигуру.	Choisissez d’abord une forme.	Escolha uma forma primeiro.
+Click a placed liquid to remove it.	点击已放置的液体以移除。	Щёлкните по жидкости для удаления.	Cliquez sur le liquide à retirer.	Clique no líquido para remover.
+Select a zone above   ·   Edit to return	在上方选择区域 · 编辑返回	Выберите зону · Правка для возврата	Choisir une zone · Modifier pour revenir	Escolha a área · Editar para voltar
+R   Return to panel	R 返回面板	R к панели	R retour au panneau	R voltar ao painel
+Click place   ·   Q/Z rotate   ·   Esc cancel	点击放置 · Q/Z 旋转 · Esc 取消	Клик поставить · Q/Z поворот · Esc отмена	Clic placer · Q/Z pivoter · Échap annuler	Clique colocar · Q/Z girar · Esc cancelar
+Enter place   ·   3 free   ·   Esc cancel	Enter 放置 · 3 自由 · Esc 取消	Enter поставить · 3 свободно · Esc отмена	Entrée placer · 3 libre · Échap annuler	Enter colocar · 3 livre · Esc cancelar
+Click delete   ·   E finish	点击删除 · E 结束	Клик удалить · E готово	Clic supprimer · E finir	Clique excluir · E terminar
+Drag  ·  Select      Ctrl U  ·  Hue	拖动选择 · Ctrl U 色相	Рамка выбора · Ctrl U тон	Glisser pour choisir · Ctrl U teinte	Arraste para selecionar · Ctrl U matiz
+Changes apply immediately	立即生效	Изменения применяются сразу	Effet immédiat	Efeito imediato
+WASD fly · Look up or down	WASD 飞行 · 上下看	WASD полёт · Смотрите вверх или вниз	WASD voler · Regarder en haut ou en bas	WASD voar · Olhe para cima ou para baixo
+Hold right click to look	按住右键环顾	Удерживайте ПКМ для обзора	Maintenir le clic droit pour regarder	Segure o botão direito para olhar
+Camera	相机	Камера	Caméra	Câmera
+Panel	面板	Панель	Panneau	Painel
+Select a model first	请先选择模型	Сначала выберите модель	Sélectionnez un modèle	Selecione um modelo
+Bottom	下	Вниз	Bas	Baixo
+Right	右	Вправо	Droite	Direita
+Left	左	Влево	Gauche	Esquerda
+Top	上	Вверх	Haut	Cima
+Open or close menu	打开或关闭菜单	Открыть или закрыть меню	Ouvrir ou fermer le menu	Abrir ou fechar menu
+Home · Scene / Settings	主页 · 场景 / 设置	Главная · Сцена / Настройки	Accueil · Scène / Réglages	Início · Cena / Ajustes
+Confirm / Back	确认 / 返回	ОК / Назад	Valider / Retour	Confirmar / Voltar
+Home · Worlds / Guide	主页 · 世界 / 指南	Главная · Миры / Помощь	Accueil · Mondes / Guide	Início · Mundos / Guia
+Previous / next page	上一页 / 下一页	Пред. / след. страница	Page précédente / suivante	Página anterior / seguinte
+Text · Keyboard / Done	文本 · 键盘 / 完成	Текст · Клавиатура / Готово	Texte · Clavier / Terminé	Texto · Teclado / Pronto
+Scene and settings tabs	场景和设置选项卡	Вкладки сцены и настроек	Onglets scène et réglages	Abas de cena e ajustes
+Keyboard · Delete	键盘 · 删除	Клавиатура · Удалить	Clavier · Effacer	Teclado · Excluir
+Keyboard controls	键盘控制	Клавиши	Commandes clavier	Controles do teclado
+Contents	内容	Содержимое	Contenu	Conteúdo
+Blueprints	蓝图	Чертежи	Schémas	Plantas
+Placed	已放置	Размещено	En place	Colocados
+Only the host can edit this area.	仅房主可编辑此区域。	Только хост может менять зону.	Seul l’hôte peut modifier cette zone.	Só o anfitrião pode editar esta área.
+Food	食物	Еда	Nourriture	Comida
+Resources	资源	Ресурсы	Ressources	Recursos
+Rainbow Island	彩虹岛	Радужный остров	Île Arc-en-ciel	Ilha Arco-Íris
+Nothing placed here yet.	尚未放置任何物品。	Здесь пока пусто.	Rien de placé ici.	Nada colocado aqui.
+Pod	宝藏舱	Капсула	Capsule	Cápsula
+No options available.	暂无选项	Нет вариантов	Aucun choix	Sem opções
+No items	无物品	Нет предметов	Aucun objet	Sem itens
+No blueprint	无蓝图	Без чертежа	Sans schéma	Sem planta
+No mission  ·  Always visible	无任务 · 始终可见	Без задания · Всегда видно	Sans mission · Toujours visible	Sem missão · Sempre visível
+On acceptance  ·	接受后 ·	При принятии ·	À l’acceptation ·	Ao aceitar ·
+Choose a Gordo	选择巨型史莱姆	Выбрать гордо	Choisir un Gordo	Escolher Gordo
+Place Gordo	放置巨型史莱姆	Поставить гордо	Placer un Gordo	Colocar Gordo
+Place pod	放置宝藏舱	Поставить капсулу	Placer la capsule	Colocar cápsula
+Aim at the ground. Click or A to confirm. Right click or B to cancel.	瞄准地面。左键或 A 确认，右键或 B 取消。	Цельтесь в землю. ЛКМ или A подтвердить, ПКМ или B отменить.	Visez le sol. Clic ou A pour valider, clic droit ou B pour annuler.	Mire no chão. Clique ou A confirma, botão direito ou B cancela.
+Combine a blueprint and items in one pod. Placed 3 m ahead.	合并蓝图和物品，放在前方 3 米处。	Чертёж и предметы в одной капсуле в 3 м впереди.	Schéma et objets dans une capsule à 3 m devant vous.	Planta e itens em uma cápsula a 3 m à frente.
+Select a species or a reward.	选择种类或奖励。	Выберите вид или награду.	Choisissez une espèce ou une récompense.	Escolha espécie ou recompensa.
+Find an open, level surface.	寻找开阔平地。	Найдите ровное свободное место.	Trouvez un sol plat et libre.	Procure terreno plano e livre.
+Legacy mission without a link.	未关联的旧任务	Старое задание без связи	Ancienne mission sans lien	Missão antiga sem vínculo
+Enter six hex digits	输入六位十六进制数	Введите 6 цифр HEX	Saisir 6 chiffres HEX	Digite 6 dígitos HEX
+Apply colour	应用颜色	Применить цвет	Appliquer la couleur	Aplicar cor
+Click / A place · B cancel	点击或 A 放置 · B 取消	Клик или A поставить · B отмена	Clic ou A placer · B annuler	Clique ou A colocar · B cancelar
+Aim at open flat ground · B cancel	瞄准空旷平地 · B 取消	Цельтесь в ровное место · B отмена	Viser un sol plat · B annuler	Mire em chão plano · B cancelar
+Characters	角色	Персонажи	Personnages	Personagens
+Delivery	交付	Доставка	Livraison	Entrega
+Edit mission	编辑任务	Изменить задание	Modifier la mission	Editar missão
+Protected intercom. Accept to move or resize.	对讲机受保护。确认后可移动或缩放。	Домофон защищён. Подтвердите перенос или изменение размера.	Interphone protégé. Confirmez pour déplacer ou redimensionner.	Interfone protegido. Confirme para mover ou redimensionar.
++ Place in front of me	+ 放在前方	+ Передо мной	+ Placer devant moi	+ Colocar à frente
+Move here and rename	移动到此处并重命名	Сюда и переименовать	Déplacer ici et renommer	Mover para cá e renomear
+Check name and limit of 24.	检查名称和 24 个的限制。	Проверьте имя и лимит 24.	Vérifiez le nom et la limite de 24.	Confira o nome e o limite de 24.
+Find level ground for both terminals.	为两个终端寻找平地。	Найдите ровное место для двух терминалов.	Trouvez un sol plat pour les deux bornes.	Ache chão plano para ambos os terminais.
+Leave room inside the world.	在世界内留出空间。	Оставьте место внутри мира.	Laissez de la place dans le monde.	Deixe espaço no mundo.
+Mailbox during deliveries only	仅交付时显示邮箱	Почта только при доставке	Boîte aux lettres pendant la livraison	Correio só nas entregas
+Accept	接受	Принять	Accepter	Aceitar
+Choose or place an intercom.	选择或放置对讲机。	Выберите или поставьте домофон.	Choisissez ou placez un interphone.	Escolha ou coloque um interfone.
+Press F at the intercom. Shoot deliveries into the other terminal’s circle.	在对讲机按 F。将物品射入另一终端的圆圈。	Нажмите F у домофона. Стреляйте грузом в круг другого терминала.	F à l’interphone. Tirez les livraisons dans le cercle de l’autre borne.	Aperte F no interfone. Atire as entregas no círculo do outro terminal.
+Items	物品	Предметы	Objets	Itens
+Amount	数量	Количество	Quantité	Quantidade
+Remove an item first.	请先移除物品。	Сначала уберите предмет.	Retirez d’abord un objet.	Remova um item primeiro.
+Done	完成	Готово	Terminé	Pronto
+No loaded results	无已加载的结果	Нет загруженных результатов	Aucun résultat chargé	Sem resultados carregados
+Choose up to three types. Select again to change the quantity.	最多选三种，再次选择修改数量。	До трёх типов. Нажмите ещё раз для смены количества.	Trois types maximum. Recliquez pour changer la quantité.	Até três tipos. Selecione de novo para mudar a quantidade.
+Area saved ·	区域已保存 ·	Зона сохранена ·	Zone enregistrée ·	Área salva ·
+The area is empty.	区域为空。	Зона пуста.	Zone vide.	Área vazia.
+Install	安装	Установить	Installer	Instalar
+Keep installation	保留安装	Оставить установку	Garder l’installation	Manter instalação
+Keep and install	保留并安装	Оставить и установить	Garder et installer	Manter e instalar
+Title	标题	Заголовок	Titre	Título
+Author	作者	Автор	Auteur	Autor
+Description	说明	Описание	Description	Descrição
+Build DLL in Mods	在 Mods 生成 DLL	Создать DLL в Mods	Créer la DLL dans Mods	Gerar DLL em Mods
+Saving…	正在保存…	Сохранение…	Enregistrement…	Salvando…
+Choose a title	选择标题	Введите название	Choisir un titre	Escolha um título
+The DLL is missing from Mods. You can still remove installed items.	Mods 中缺少 DLL。仍可移除已安装的物品。	В Mods нет DLL. Установленные объекты можно удалить.	DLL absente de Mods. Les objets installés peuvent être retirés.	Falta a DLL em Mods. Ainda é possível remover os itens instalados.
+Choose location	选择位置	Выберите место	Choisir un lieu	Escolher local
+items removed	件物品已移除	объектов удалено	objets retirés	itens removidos
+Confirm?	确定吗？	Подтвердить?	Confirmer ?	Confirmar?
+Remove builds	移除建筑	Убрать постройки	Retirer les constructions	Remover construções
+Remove area	移除区域	Удалить зону	Retirer la zone	Remover área
+View maps	查看地图	Просмотр карт	Voir les cartes	Ver mapas
+Save progress	保存进度	Сохранить прогресс	Enregistrer la progression	Salvar progresso
+Edit details	编辑详情	Изменить данные	Modifier les détails	Editar detalhes
+Remove areas & DLL	移除区域和 DLL	Удалить зоны и DLL	Retirer zones et DLL	Remover áreas e DLL
+Remove areas	移除区域	Удалить зоны	Retirer les zones	Remover áreas
+Uninstall	卸载	Удалить	Désinstaller	Desinstalar
+Preparing map…	正在准备地图…	Подготовка карты…	Préparation…	Preparando mapa…
+Reading maps…	正在读取地图…	Чтение карт…	Lecture des cartes…	Lendo mapas…
+Show all	显示全部	Показать всё	Tout afficher	Mostrar tudo
+Installed area • DLL missing	已安装区域 · 缺少 DLL	Зона установлена · Нет DLL	Zone installée · DLL absente	Área instalada · Falta DLL
+Mission complete	任务完成	Задание выполнено	Mission terminée	Missão concluída
+World missions complete	世界任务已完成	Все задания мира выполнены	Missions du monde terminées	Missões do mundo concluídas
+Active mission	当前任务	Текущее задание	Mission active	Missão ativa
+New message	新消息	Новое сообщение	Nouveau message	Nova mensagem
+Worlds  /  Missions	世界 / 任务	Миры / Задания	Mondes / Missions	Mundos / Missões
+Fan story · Unofficial	粉丝故事 · 非官方	История фанатов · Неофициально	Récit de fan · Non officiel	História de fã · Não oficial
+Mission panel	任务面板	Задания	Missions	Missões
+Text	文本	Текст	Texte	Texto
++ Text	+ 文本	+ Текст	+ Texte	+ Texto
+Remove text	移除文本	Удалить текст	Retirer le texte	Remover texto
+Next phase	下一阶段	Следующий этап	Étape suivante	Próxima etapa
+New mission	新任务	Новое задание	Nouvelle mission	Nova missão
+Requires ·	需要 ·	Требуется ·	Requis ·	Requer ·
+List order	列表顺序	Порядок	Ordre	Ordem
+Priority	优先级	Приоритет	Priorité	Prioridade
+Minimum players	最少玩家	Мин. игроков	Joueurs minimum	Mínimo de jogadores
+Unlock world  ·	解锁世界 ·	Открыть мир ·	Débloquer le monde ·	Desbloquear mundo ·
+None	无	Нет	Aucun	Nenhum
+Minutes · 0 unlimited	分钟 · 0 无限制	Минуты · 0 без лимита	Minutes · 0 illimité	Minutos · 0 ilimitado
+Expiry resets this phase. Deposited items are consumed.	超时重置本阶段。已交物品会消耗。	По истечении срока этап сбросится. Сданные вещи расходуются.	À expiration, l’étape reprend et les dépôts sont consommés.	Ao expirar, a etapa reinicia e os itens entregues são consumidos.
+Back to objective	返回目标	К цели	Retour à l’objectif	Voltar ao objetivo
+My location ·	我的位置 ·	Моё место ·	Ma position ·	Minha posição ·
+Selecting a visit replaces the current phase’s item request.	选择访问会取代本阶段的物品请求。	Посещение заменит запрос предметов этого этапа.	La visite remplace la demande d’objets de cette étape.	A visita substitui o pedido de itens desta etapa.
+Space	空格	Пробел	Espace	Espaço
+Network	网络	Сеть	Réseau	Rede
+· Host	· 房主	· Хост	· Hôte	· Anfitrião
+Loading mode	加载模式	Режим загрузки	Mode de chargement	Modo de carregamento
+Building costs	建造费用	Цена постройки	Coût de construction	Custo de construção
+Creative	创造	Творческий	Créatif	Criativo
+Standard	标准	Обычный	Standard	Padrão
+Hide original plots	隐藏原有地块	Скрыть исходные участки	Masquer les parcelles d’origine	Ocultar lotes originais
+Edit prompts	编辑提示	Подсказки редактора	Aides d’édition	Dicas de edição
+Classic tool style	经典工具样式	Классический вид	Outils classiques	Ferramentas clássicas
+Clear model cache	清除模型缓存	Очистить кэш моделей	Vider le cache des modèles	Limpar cache de modelos
+Controller guide	手柄指南	Геймпад	Guide manette	Guia do controle
+Backup	备份	Копия	Sauvegarde	Backup
+Export	导出	Экспорт	Exporter	Exportar
+This replaces the current build. Confirm to proceed.	将替换当前建筑。请确认。	Текущая постройка будет заменена. Подтвердите.	La construction sera remplacée. Confirmez.	A construção será substituída. Confirme.
+Confirm to merge.	确认合并。	Подтвердите объединение.	Confirmer la fusion.	Confirme a união.
+Rename	重命名	Переименовать	Renommer	Renomear
+Merge	合并	Объединить	Fusionner	Mesclar
+Replace	替换	Заменить	Remplacer	Substituir
+No backups yet.	暂无备份	Нет копий	Aucune sauvegarde	Sem backups
+This clears the mod builds from this save.	将清除此存档中的模组建筑。	Постройки мода будут удалены из сохранения.	Les constructions du mod seront retirées de la sauvegarde.	As construções do mod serão apagadas deste jogo salvo.
+Slimepedia description	百科说明	Описание в слаймопедии	Description de la Slimepédia	Descrição da Slimepédia
+Save the species when finished.	完成后保存种类。	Сохраните вид после правки.	Enregistrez l’espèce à la fin.	Salve a espécie ao concluir.
+Updates your library design.	更新库中的设计。	Обновляет дизайн в библиотеке.	Met à jour le modèle de la bibliothèque.	Atualiza o projeto da biblioteca.
+Save preference	保存偏好	Сохранить выбор	Enregistrer le choix	Salvar preferência
+Save description	保存说明	Сохранить описание	Enregistrer la description	Salvar descrição
+Preference saved	偏好已保存	Выбор сохранён	Choix enregistré	Preferência salva
+Description saved	说明已保存	Описание сохранено	Description enregistrée	Descrição salva
+Model	模型	Модель	Modèle	Modelo
+The slime produces the selected model’s regular plort.	生产所选模型的普通结晶。	Слайм даёт обычный плорт выбранной модели.	Le slime produit le plorte normal du modèle choisi.	O slime produz o plort normal do modelo escolhido.
+Solo	单人	Один игрок	Solo	Solo
+No active session	无进行中的会话	Нет активной игры	Aucune session active	Sem sessão ativa
+in session	在线	в игре	en partie	na sessão
+Multiplayer installed	已安装多人模式	Сетевая игра установлена	Multijoueur installé	Multijogador instalado
+Ranching Together missing	缺少 Ranching Together	Нет Ranching Together	Ranching Together absent	Falta Ranching Together
+models     /	模型 /	моделей /	modèles /	modelos /
+spawners     /	生成器 /	генераторов /	générateurs /	geradores /
+custom species	自定义物种	своих видов	espèces personnalisées	espécies próprias
+Shared building	共同建造	Совместная стройка	Construction partagée	Construção conjunta
+The host saves the ranch and manages plots, portals and species. Each player keeps their own favorites and camera.	房主保存牧场并管理地块、传送门和物种。收藏和相机各自独立。	Хост сохраняет ранчо и управляет участками, порталами и видами. Камера и избранное у каждого свои.	L’hôte sauvegarde le ranch et gère parcelles, portails et espèces. Caméra et favoris restent personnels.	O anfitrião salva o rancho e gerencia lotes, portais e espécies. Favoritos e câmera são individuais.
+Refresh status	刷新状态	Обновить статус	Actualiser l’état	Atualizar estado
+Request ranch snapshot	请求牧场快照	Запросить копию ранчо	Demander une copie du ranch	Pedir cópia do rancho
+Resend ranch	重新发送牧场	Отправить ранчо снова	Renvoyer le ranch	Reenviar rancho
+Request queued	请求已排队	Запрос в очереди	Demande en attente	Pedido na fila
+Allow building	允许建造	Разрешить строительство	Autoriser la construction	Permitir construção
+Lock guest editing	锁定访客编辑	Запретить правки гостям	Bloquer les modifications des invités	Bloquear edição de convidados
+Read only	只读	Только чтение	Lecture seule	Somente leitura
+Use matching mods and expansions on every PC	每台电脑使用相同的模组和扩展	У всех должны быть одинаковые моды и дополнения	Utilisez les mêmes mods et extensions sur chaque PC	Use os mesmos mods e expansões em cada PC
+If two people edit the same piece, the change accepted by the host wins.	若两人编辑同一部件，以房主接受的修改为准。	При одновременной правке действует изменение, принятое хостом.	Si deux joueurs modifient une pièce, l’hôte valide le changement retenu.	Se dois jogadores editarem a peça, vale a alteração aceita pelo anfitrião.
+Starlight menu unavailable	Starlight 菜单不可用	Меню Starlight недоступно	Menu Starlight indisponible	Menu Starlight indisponível
+New world	新世界	Новый мир	Nouveau monde	Novo mundo
+Intercom · Fan stories	对讲机 · 粉丝故事	Домофон · Истории фанатов	Interphone · Récits de fans	Interfone · Histórias de fãs
+Fan missions	粉丝任务	Задания фанатов	Missions de fans	Missões de fãs
+Export world	导出世界	Экспорт мира	Exporter le monde	Exportar mundo
+Credits and use	署名和使用	Авторы и условия	Crédits et utilisation	Créditos e uso
+Weather	天气	Погода	Météo	Clima
+Brush	画笔	Кисть	Pinceau	Pincel
+Worlds	世界	Миры	Mondes	Mundos
+Spawner groups	生成器分组	Группы генераторов	Groupes de générateurs	Grupos de geradores
+Group settings	分组设置	Настройки группы	Réglages du groupe	Ajustes do grupo
+Gordos & treasure pods	巨型史莱姆和宝藏舱	Гордо и сокровища	Gordos et capsules	Gordos e cápsulas
+Adjust color	调色	Коррекция цвета	Ajuster la couleur	Ajustar cor
+Models, textures and free camera	模型、纹理和自由相机	Модели, текстуры и полёт	Modèles, textures et caméra libre	Modelos, texturas e câmera livre
+Network and sync	网络和同步	Сеть и синхронизация	Réseau et synchro	Rede e sincronização
+Custom	自定义	Свои	Personnalisé	Personalizado
+Animals	动物	Животные	Animaux	Animais
+Groups	分组	Группы	Groupes	Grupos
++ New slime	+ 新史莱姆	+ Новый слайм	+ Nouveau slime	+ Novo slime
+Gordos & pods	巨型史莱姆和宝藏舱	Гордо и капсулы	Gordos et capsules	Gordos e cápsulas
+No slimes in this list yet	列表中暂无史莱姆	В списке нет слаймов	Aucun slime dans cette liste	Nenhum slime nesta lista
+available   ·   Choose a species to set up its group	可用 · 选择种类设置分组	доступно · Выберите вид для группы	disponibles · Choisissez une espèce par groupe	disponíveis · Escolha uma espécie para o grupo
+Could not complete.	无法完成。	Не удалось выполнить.	Échec de l’opération.	Falha na operação.
+Slime name	史莱姆名称	Имя слайма	Nom du slime	Nome do slime
+Body	身体	Тело	Corps	Corpo
+Ears	耳朵	Уши	Oreilles	Orelhas
+Wings	翅膀	Крылья	Ailes	Asas
+Effect	效果	Эффект	Effet	Efeito
+Diet	饮食	Питание	Régime	Dieta
+Radiant	发光	Сияние	Rayonnant	Radiante
+Only the host can save species for this session.	仅房主可保存本次游戏的物种。	Только хост может сохранять виды в этой игре.	Seul l’hôte peut enregistrer les espèces de la session.	Só o anfitrião pode salvar espécies nesta sessão.
+Save edits	保存修改	Сохранить правки	Enregistrer les modifications	Salvar edições
+Save	保存	Сохранить	Enregistrer	Salvar
+Save as variant	另存为变种	Сохранить вариант	Créer une variante	Salvar variante
+Create and add	创建并添加	Создать и добавить	Créer et ajouter	Criar e adicionar
+Create and use	创建并使用	Создать и применить	Créer et utiliser	Criar e usar
+Prism is not ready yet.	Prism 尚未就绪。	Prism ещё не готов.	Prism n’est pas prêt.	Prism ainda não está pronto.
+Enter a name first.	请先输入名称。	Сначала введите имя.	Saisissez un nom.	Digite um nome primeiro.
+Already saved. Pick another name.	名称已存在，请换一个。	Уже сохранено. Смените имя.	Nom déjà pris. Choisissez-en un autre.	Já salvo. Escolha outro nome.
+Saved. Restart the game to reload this species.	已保存。重启游戏重新加载物种。	Сохранено. Перезапустите игру для загрузки вида.	Enregistré. Relancez le jeu pour charger l’espèce.	Salvo. Reinicie o jogo para carregar a espécie.
+Design saved. Restart the game to retry registration.	已保存设计。重启游戏重试注册。	Дизайн сохранён. Перезапустите игру для повторной регистрации.	Modèle enregistré. Relancez le jeu pour réessayer l’inscription.	Projeto salvo. Reinicie o jogo para tentar registrar de novo.
+Saved   ·	已保存 ·	Сохранено ·	Enregistré ·	Salvo ·
+Save entry	保存条目	Сохранить запись	Enregistrer la fiche	Salvar registro
+Create a slime with a custom plort first.	请先创建可产自定义结晶的史莱姆。	Сначала создайте слайма со своим плортом.	Créez un slime avec un plorte personnalisé.	Crie um slime com plort personalizado.
+No active providers.	没有活动提供方。	Нет активных источников.	Aucune source active.	Nenhum provedor ativo.
+Your saved slimes will appear here.	保存的史莱姆将显示在此处。	Здесь появятся сохранённые слаймы.	Vos slimes enregistrés apparaîtront ici.	Seus slimes salvos aparecerão aqui.
+Edit entry	编辑条目	Изменить запись	Modifier la fiche	Editar registro
+Editing	正在编辑	Правка	Modification	Editando
+This removes the design and its spawner references.	将移除设计和生成器中的引用。	Удалит дизайн и его связи с генераторами.	Retire le modèle et ses liens aux générateurs.	Remove o projeto e suas referências nos geradores.
+New variant. Save to create it.	新变种。保存以创建。	Новый вариант. Сохраните для создания.	Nouvelle variante. Enregistrez pour la créer.	Nova variante. Salve para criá-la.
+Add	添加	Добавить	Ajouter	Adicionar
+Use	使用	Применить	Utiliser	Usar
+Template	模板	Шаблон	Modèle	Modelo
+Not registered	未注册	Не зарегистрировано	Non enregistré	Sem registro
+Prism has no save ID for this slime.	Prism 没有此史莱姆的存档 ID。	У Prism нет ID сохранения для слайма.	Prism n’a pas d’identifiant pour sauvegarder ce slime.	Prism não tem ID de salvamento deste slime.
+Terrain and models	地形和模型	Рельеф и модели	Terrain et modèles	Terreno e modelos
+Pens and gardens	围栏和菜园	Загоны и сады	Enclos et jardins	Currais e jardins
+Saved builds	已保存建筑	Мои постройки	Constructions enregistrées	Construções salvas
+Parts and materials	部件和材质	Детали и материалы	Pièces et matériaux	Peças e materiais
+Floors and shapes	地板和形状	Полы и фигуры	Sols et formes	Pisos e formas
+Zone settings	区域设置	Настройки зоны	Réglages de zone	Ajustes da área
+Worlds and maps	世界和地图	Миры и карты	Mondes et cartes	Mundos e mapas
+Language and controls	语言和控制	Язык и управление	Langue et commandes	Idioma e controles
+No entries	没有条目	Нет записей	Aucune entrée	Sem registros
+Read only. The host locked building.	只读。房主已锁定建造。	Только чтение. Хост запретил стройку.	Lecture seule. L’hôte a verrouillé la construction.	Somente leitura. O anfitrião bloqueou a construção.
+No preview	无预览	Нет просмотра	Aucun aperçu	Sem prévia
+Custom plort largos	自定义结晶大型史莱姆	Ларго со своим плортом	Largos à plorte personnalisé	Largos de plort próprio
+World environment	世界环境	Окружение мира	Environnement du monde	Ambiente do mundo
+Updated	已更新	Обновлено	Mis à jour	Atualizado
+Regions	地区	Регионы	Régions	Regiões
+Tracks	曲目	Треки	Pistes	Faixas
+Local files	本地文件	Локальные файлы	Fichiers locaux	Arquivos locais
+Copy zone cycle	复制区域循环	Копировать цикл зоны	Copier le cycle de zone	Copiar ciclo da área
+Assign track	指定曲目	Назначить трек	Attribuer une piste	Atribuir faixa
+Restore default	恢复默认	По умолчанию	Rétablir par défaut	Restaurar padrão
+Target	目标	Цель	Cible	Destino
+Whole region   ·	整个地区 ·	Весь регион ·	Région entière ·	Região inteira ·
+My area	我的区域	Моя зона	Ma zone	Minha área
+Choose a region	选择地区	Выбрать регион	Choisir une région	Escolher região
+Bounds	边界	Границы	Limites	Limites
+areas	区域	зон	zones	áreas
+Default	默认	Стандарт	Par défaut	Padrão
+modified	已修改	изменено	modifié	alterado
+Choose a whole region or adjust a single area.	选择整个地区或调整单个区域。	Выберите регион или отдельную зону.	Choisissez une région ou ajustez une seule zone.	Escolha a região ou ajuste uma área.
+Choose the day and night cycle to copy	选择要复制的昼夜循环	Выберите суточный цикл для копирования	Choisissez le cycle jour et nuit à copier	Escolha o ciclo de dia e noite para copiar
+Arrows change the target. Shared cycles appear once.	方向键切换目标。共用循环只显示一次。	Стрелки меняют цель. Общий цикл показан один раз.	Les flèches changent de cible. Chaque cycle partagé apparaît une fois.	Setas mudam o destino. Ciclos comuns aparecem uma vez.
+To assign a track, choose a region first.	请先选择地区再指定曲目。	Сначала выберите регион для трека.	Choisissez une région avant la piste.	Escolha a região antes da faixa.
+Folder	文件夹	Папка	Dossier	Pasta
+Play	播放	Слушать	Écouter	Ouvir
+Natural\nresources	自然资源	Природные ресурсы	Ressources naturelles	Recursos naturais
+Tools	工具	Инструменты	Outils	Ferramentas
+Scene Tool   /   Build and fly	场景工具 / 建造和飞行	Редактор / Строить и летать	Scène / Construire et voler	Cena / Construir e voar
+Try another filter	尝试其他筛选条件	Смените фильтр	Essayez un autre filtre	Tente outro filtro
+Page	页	Стр.	Page	Página
+No matches	无结果	Нет совпадений	Aucun résultat	Sem resultados
+Built	已建造	Построено	Construit	Construído
++ Animals	+ 动物	+ Животные	+ Animaux	+ Animais
+Markers	标记	Метки	Repères	Marcadores
+Choose a species to create the first group.	选择物种创建第一组。	Выберите вид для первой группы.	Choisissez une espèce pour le premier groupe.	Escolha uma espécie para o primeiro grupo.
+Combine with	组合对象	Объединить с	Combiner avec	Combinar com
+Species	物种	Вид	Espèce	Espécie
+Interval in seconds	间隔秒数	Интервал в секундах	Intervalle en secondes	Intervalo em segundos
+Refill	补充	Пополнить	Remplir	Repor
+Pick a partner or cancel.	选择伙伴或取消。	Выберите пару или отмените.	Choisissez un partenaire ou annulez.	Selecione um parceiro ou cancele.
+USE	使用	Применить	Utiliser	Usar
+F\nSubmit	F 提交	F Сдать	F Livrer	F Entregar
+F\nView	F 查看	F Смотреть	F Voir	F Ver
+Select a scene model	选择场景模型	Выберите модель сцены	Sélectionner un modèle de scène	Selecione um modelo da cena
+selected models	个已选模型	моделей выбрано	modèles sélectionnés	modelos selecionados
+Relative to each original	相对于各自原色	Относительно каждого оригинала	Par rapport à chaque original	Relativo a cada original
+Lightness	亮度	Светлота	Luminosité	Luminosidade
+View original	查看原始	Оригинал	Voir l’original	Ver original
+View changes	查看修改	Изменения	Voir les retouches	Ver alterações
+Ctrl + Z to undo after applying	应用后按 Ctrl + Z 撤销	Ctrl + Z для отмены после применения	Ctrl + Z pour annuler après application	Ctrl + Z para desfazer após aplicar
+Apply	应用	Применить	Appliquer	Aplicar
+Choose an available slime	选择可用史莱姆	Выберите доступного слайма	Choisissez un slime disponible	Escolha um slime disponível
+Saved	已保存	Сохранено	Enregistré	Salvo
+Waiting for weather events	等待天气事件	Ожидание смены погоды	En attente de météo	Aguardando eventos climáticos
+World weather	世界天气	Погода мира	Météo du monde	Clima do mundo
+Ranch weather	牧场天气	Погода на ранчо	Météo du ranch	Clima do rancho
+Region	地区	Регион	Région	Região
+Variant	变种	Вариант	Variante	Variante
+Intensity %	强度 %	Сила %	Intensité %	Intensidade %
+Activate	激活	Включить	Activer	Ativar
+Only the host can apply changes	仅房主可应用更改	Только хост может применить изменения	Seul l’hôte peut appliquer les modifications	Só o anfitrião pode aplicar mudanças
+Automatic weather	自动天气	Автопогода	Météo automatique	Clima automático
+Active   /	已激活 /	Активно /	Actif /	Ativo /
+Raindrops	雨滴	Капли	Gouttes	Gotas
+Puddles	水洼	Лужи	Flaques	Poças
+Lens	镜头	Объектив	Objectif	Lente
+Lightning	闪电	Молнии	Éclairs	Raios
+Default color	默认颜色	Исходный цвет	Couleur par défaut	Cor padrão
+Reset all	全部重置	Сбросить всё	Tout réinitialiser	Redefinir tudo
+Slimes to drop	掉落的史莱姆	Падающие слаймы	Slimes à faire tomber	Slimes da chuva
+Game	游戏	Игра	Jeu	Jogo
+Create and register a slime first	请先创建并注册史莱姆	Создайте и зарегистрируйте слайма	Créez et enregistrez un slime	Crie e registre um slime primeiro
+Regional mix	地区混合	Смесь региона	Mélange régional	Mistura regional
+Slime unavailable	史莱姆不可用	Слайм недоступен	Slime indisponible	Slime indisponível
+Reward pending. Try again.	奖励待领取，请重试。	Награда ожидает. Повторите.	Récompense en attente. Réessayez.	Recompensa pendente. Tente de novo.
+[E]  Open treasure pod	[E] 打开宝藏舱	[E] Открыть капсулу	[E] Ouvrir la capsule	[E] Abrir cápsula
+Fan stories	粉丝故事	Истории фанатов	Récits de fans	Histórias de fãs
+Custom Ranch Builder stories, missions and dialogue are unofficial fan creations that extend post-game play. They are outside the official canon and have no approval or endorsement from Monomi Park.	Custom Ranch Builder 的故事、任务和对话是非官方粉丝创作，用于延续通关后的游戏。它们不属于官方正史，未经 Monomi Park 批准或认可。	Истории, задания и диалоги Custom Ranch Builder созданы фанатами для игры после финала. Они не входят в канон и не одобрены Monomi Park.	Les récits, missions et dialogues de Custom Ranch Builder sont des créations de fans pour prolonger le jeu après la fin. Ils sont hors canon et sans approbation ni soutien de Monomi Park.	Histórias, missões e diálogos de Custom Ranch Builder são criações de fãs para continuar após o final. Não fazem parte do cânone nem têm aprovação ou apoio da Monomi Park.
+Write original, family-friendly stories. Ask permission and credit other creators. Avoid harassment, commercial exchanges and copies of content from other games.	创作适合全家的原创故事。征得其他创作者同意并署名。避免骚扰、商业交易和复制其他游戏内容。	Пишите свои истории для всей семьи. Спрашивайте разрешение и указывайте авторов. Избегайте травли, торговли и копирования других игр.	Écrivez des récits originaux tout public. Demandez la permission et citez les auteurs. Évitez harcèlement, échanges commerciaux et copies d’autres jeux.	Crie histórias originais para toda a família. Peça permissão e dê crédito aos autores. Evite assédio, comércio e cópias de outros jogos.
+Unofficial fan content subject to the Fan Content Policy. Some materials belong to Monomi Park, LLC. © Monomi Park LLC.	非官方粉丝内容，受粉丝内容政策约束。部分素材属于 Monomi Park, LLC。© Monomi Park LLC.	Неофициальное творчество по правилам для фанатов. Часть материалов принадлежит Monomi Park, LLC. © Monomi Park LLC.	Création non officielle soumise aux règles des fans. Certains éléments appartiennent à Monomi Park, LLC. © Monomi Park LLC.	Conteúdo não oficial sujeito à política de fãs. Parte dos materiais pertence à Monomi Park, LLC. © Monomi Park LLC.
+Fan Content Policy	粉丝内容政策	Правила для фанатов	Règles des créations de fans	Política de conteúdo de fãs
+Code of Conduct	行为准则	Правила поведения	Code de conduite	Código de conduta
+Got it · Create	明白 · 创建	Понятно · Создать	Compris · Créer	Entendi · Criar
+No missions in this area.	此区域没有任务。	В зоне нет заданий.	Aucune mission dans la zone.	Sem missões na área.
+Discover	发现	Открыть	Découvrir	Descobrir
+East	东	Восток	Est	Leste
+West	西	Запад	Ouest	Oeste
+North	北	Север	Nord	Norte
+South	南	Юг	Sud	Sul
+Radius	半径	Радиус	Rayon	Raio
+Waiting for next message	等待下一条消息	Ждём сообщения	En attente du prochain message	Aguardando próxima mensagem
+No new messages here.	这里没有新消息。	Новых сообщений нет.	Aucun nouveau message.	Sem mensagens novas aqui.
+Replay call	重播通话	Повторить звонок	Réécouter l’appel	Repetir chamada
++ Mission / phase	+ 任务 / 阶段	+ Задание / этап	+ Mission / étape	+ Missão / etapa
+Your first mission	第一个任务	Первое задание	Votre première mission	Sua primeira missão
+No messages	无消息	Нет сообщений	Aucun message	Sem mensagens
+Place an intercom on level ground. Choose a character and create a message, destination or delivery.	在平地放置对讲机。选择角色并创建消息、目的地或交付任务。	Поставьте домофон на ровном месте. Выберите героя и задайте сообщение, цель или доставку.	Placez un interphone sur sol plat. Choisissez un personnage et créez un message, une destination ou une livraison.	Coloque um interfone em chão plano. Escolha um personagem e crie mensagem, destino ou entrega.
+This world has no missions.	此世界没有任务。	В мире нет заданий.	Aucune mission dans ce monde.	Este mundo não tem missões.
+Active	进行中	Активно	Actif	Ativo
+New	新建	Новое	Nouveau	Novo
+Draft	草稿	Черновик	Brouillon	Rascunho
+· Phase	· 阶段	· Этап	· Étape	· Etapa
++ players	+ 玩家	+ игроков	+ joueurs	+ jogadores
+Press F at the intercom to hear the message.	在对讲机旁按 F 收听消息。	Нажмите F у домофона, чтобы услышать сообщение.	F à l’interphone pour écouter le message.	Aperte F no interfone para ouvir a mensagem.
+Message	消息	Сообщение	Message	Mensagem
+Visit intercom	前往对讲机	К домофону	Aller à l’interphone	Visitar interfone
+Accept mission	接受任务	Принять задание	Accepter la mission	Aceitar missão
+Mark as read	标为已读	Прочитано	Marquer comme lu	Marcar como lida
+Submit materials	提交材料	Сдать материалы	Livrer les matériaux	Entregar materiais
+Press F at the intercom to confirm	在对讲机按 F 确认	Нажмите F у домофона для подтверждения	F à l’interphone pour confirmer	Aperte F no interfone para confirmar
+Leave the destination and return.	离开目的地再回来。	Покиньте цель и вернитесь.	Quittez le lieu et revenez.	Saia do destino e volte.
+Leave supplies in the mailbox at	将物资放入信箱，位置	Оставьте груз в ящике у	Déposez les provisions dans la boîte à	Deixe os suprimentos na caixa em
+Look for ! on the map (M)	在地图上找 ! (M)	Найдите ! на карте (M)	Cherchez ! sur la carte (M)	Procure ! no mapa (M)
+All missions complete	所有任务完成	Все задания выполнены	Toutes les missions terminées	Todas as missões concluídas
+Restart test	重新测试	Повторить тест	Relancer le test	Reiniciar teste
+Choose character	选择角色	Выбрать героя	Choisir un personnage	Escolher personagem
+Choose intercom	选择对讲机	Выбрать домофон	Choisir un interphone	Escolher interfone
+Subject	主题	Тема	Objet	Assunto
+Message only	仅消息	Только сообщение	Message seul	Só mensagem
+Discover place	发现地点	Открыть место	Découvrir un lieu	Descobrir lugar
+Radius in meters	半径（米）	Радиус в метрах	Rayon en mètres	Raio em metros
+Reading the message completes the mission.	阅读消息即可完成任务。	Прочтите сообщение для завершения.	Lire le message termine la mission.	Ler a mensagem conclui a missão.
+Wait before mission\nin-game minutes	任务等待时间（游戏分钟）	Ожидание в игровых минутах	Attente en minutes de jeu	Espera em minutos de jogo
+First mission available on arrival.	抵达后可接第一个任务。	Первое задание доступно по прибытии.	Première mission disponible à l’arrivée.	Primeira missão disponível ao chegar.
+Phases · dialogue · co-op	阶段 · 对话 · 合作	Этапы · Диалоги · Совместная игра	Étapes · Dialogue · Coop	Etapas · Diálogo · Cooperação
+Delivery with confirmation	交付并确认	Доставка с подтверждением	Livraison confirmée	Entrega com confirmação
+Visit, no items	访问，无需物品	Посещение без вещей	Visite sans objets	Visita sem itens
+Detect items	检测物品	Обнаружить предметы	Détecter les objets	Detectar itens
+Order ·	顺序 ·	Порядок ·	Ordre ·	Ordem ·
+Confirm deletion	确认删除	Подтвердить удаление	Confirmer la suppression	Confirmar exclusão
+Save mission	保存任务	Сохранить задание	Sauvegarder la mission	Salvar missão
+Visit only. Save again to confirm.	仅访问。再次保存确认。	Только визит. Сохраните повторно.	Visite seule. Enregistrez à nouveau pour confirmer.	Só visita. Salve novamente para confirmar.
+Another phase depends on this one.	另一阶段依赖此阶段。	От этапа зависит другой этап.	Une autre étape en dépend.	Outra etapa depende desta.
+Remove linked pods first.	请先移除关联的宝藏舱。	Сначала уберите связанные капсулы.	Retirez les capsules liées.	Remova as cápsulas vinculadas primeiro.
+Enter sender, subject and message.	输入发件人、主题和消息。	Укажите отправителя, тему и текст.	Indiquez auteur, objet et message.	Insira remetente, assunto e mensagem.
+Choose a character and intercom.	选择角色和对讲机。	Выберите героя и домофон.	Choisissez personnage et interphone.	Escolha personagem e interfone.
+Choose a world that isn't needed to reach this phase.	选择到达此阶段无需的世界。	Выберите мир, не нужный для доступа к этапу.	Choisissez un monde non requis pour atteindre cette étape.	Escolha um mundo desnecessário para chegar a esta etapa.
+Complete the dialogue.	完成对话。	Завершите диалог.	Terminez le dialogue.	Conclua o diálogo.
+Original creator	原作者	Первый автор	Auteur d’origine	Autor original
+The host edits this world	房主编辑此世界	Мир меняет хост	L’hôte modifie ce monde	O anfitrião edita este mundo
+Revisions	修订	Версии	Révisions	Revisões
+You can play, build and share a version with your additions.	可以游玩、建造并分享添加内容后的版本。	Можно играть, строить и делиться своей версией с дополнениями.	Jouez, construisez et partagez une version avec vos ajouts.	Jogue, construa e compartilhe uma versão com seus acréscimos.
+Mission progress is shared.	任务进度共享。	Прогресс заданий общий.	La progression est partagée.	O progresso é compartilhado.
+Missions	任务	Задания	Missions	Missões
+Exporting…	正在导出…	Экспорт…	Exportation…	Exportando…
+Refresh the world list	刷新世界列表	Обновить список миров	Actualiser les mondes	Atualizar mundos
+Original DLL needed to recover credits	恢复署名需要原始 DLL	Для авторства нужна исходная DLL	DLL originale requise pour les crédits	DLL original necessária para recuperar créditos
+Return as host	以房主身份返回	Вернуться хостом	Revenir comme hôte	Voltar como anfitrião
+New version	新版本	Новая версия	Nouvelle version	Nova versão
+First publication	首次发布	Первая публикация	Première publication	Primeira publicação
+World name	世界名称	Название мира	Nom du monde	Nome do mundo
+Revision description	修订说明	Описание правок	Description des modifications	Descrição da revisão
+Revision by	修订者	Редактор	Révision par	Revisão por
+Original credit	原始署名	Автор оригинала	Crédits d’origine	Crédito original
+Publishing locks the author, environment and missions. The studio remains editable.	发布将锁定作者、环境和任务。工作室仍可编辑。	Публикация закрепит автора, окружение и задания. Студию можно менять.	La publication verrouille auteur, environnement et missions. Le studio reste modifiable.	Publicar trava autor, ambiente e missões. O estúdio continua editável.
+Review credits	检查署名	Проверить авторство	Vérifier les crédits	Conferir créditos
+Enter a world name and your name	输入世界名称和你的名字	Введите название мира и своё имя	Saisissez le nom du monde et votre nom	Digite o nome do mundo e o seu
+Custom Ranch Builder terms\nMods made with CRB may not be sold. By exporting you agree to credit the original creator when sharing this map, an expansion or a rework.	Custom Ranch Builder 条款。禁止出售用 CRB 制作的模组。导出即表示同意在分享地图、扩展或改编时注明原作者。	Условия Custom Ranch Builder. Продажа модов CRB запрещена. Экспортируя, вы обязуетесь указывать автора при распространении карты, дополнения или переработки.	Conditions de Custom Ranch Builder. Vente des mods CRB interdite. En exportant, vous acceptez de citer l’auteur original en partageant la carte, une extension ou une adaptation.	Termos do Custom Ranch Builder. É proibido vender mods CRB. Ao exportar, você concorda em citar o autor original ao compartilhar o mapa, expansão ou adaptação.
+A new DLL will be created in Mods.	将在 Mods 创建新的 DLL。	В Mods появится новая DLL.	Une DLL sera créée dans Mods.	Uma nova DLL será criada em Mods.
+Accept and export DLL	同意并导出 DLL	Принять и экспортировать DLL	Accepter et exporter la DLL	Aceitar e exportar DLL
+Creation studio	创作工作室	Студия	Studio de création	Estúdio de criação
+Start with a 24 x 24 floor. Each studio saves its own buildings, weather and missions.	从 24 × 24 地面开始。每个工作室独立保存建筑、天气和任务。	Стартовая площадка 24 × 24. У каждой студии свои постройки, погода и задания.	Départ sur 24 × 24. Chaque studio conserve ses bâtiments, sa météo et ses missions.	Comece em 24 × 24. Cada estúdio salva construções, clima e missões próprios.
+Use 3–64 characters for the name · Description optional	名称 3–64 字符 · 说明可选	Имя от 3 до 64 знаков · Описание необязательно	Nom de 3 à 64 caractères · Description facultative	Nome de 3 a 64 caracteres · Descrição opcional
+Create and place portal	创建并放置传送门	Создать и поставить портал	Créer et placer le portail	Criar e colocar portal
+Enter at least three characters	至少输入三个字符	Введите минимум три символа	Saisir au moins trois caractères	Digite pelo menos três caracteres
+Remove portal	移除传送门	Убрать портал	Retirer le portail	Remover portal
++ New world	+ 新世界	+ Новый мир	+ Nouveau monde	+ Novo mundo
+Return to ranch	返回牧场	На ранчо	Retour au ranch	Voltar ao rancho
+Export new version	导出新版本	Экспорт новой версии	Exporter la nouvelle version	Exportar nova versão
+Export world DLL	导出世界 DLL	Экспорт DLL мира	Exporter la DLL du monde	Exportar DLL do mundo
+Sky	天空	Небо	Ciel	Céu
+Sea	海洋	Море	Mer	Mar
+Clouds	云	Облака	Nuages	Nuvens
+Sun	太阳	Солнце	Soleil	Sol
+Moon	月亮	Луна	Lune	Lua
+Size %	大小 %	Размер %	Taille %	Tamanho %
+The host sets the environment	房主设置环境	Окружение задаёт хост	L’hôte règle le décor	O anfitrião define o ambiente
+Apply color	应用颜色	Применить цвет	Appliquer la couleur	Aplicar cor
+Finding worlds…	查找世界…	Поиск миров…	Recherche de mondes…	Buscando mundos…
+Active portal	活动传送门	Активный портал	Portail actif	Portal ativo
+Host only	仅房主	Только хост	Hôte seul	Só anfitrião
+Requires	需要	Требуется	Requis	Requer
+Place portal	放置传送门	Поставить портал	Placer le portail	Colocar portal
+Your worlds	你的世界	Ваши миры	Vos mondes	Seus mundos
+Portal active	传送门已激活	Портал активен	Portail actif	Portal ativo
+No active portal	无活动传送门	Нет активного портала	Aucun portail actif	Sem portal ativo
+Local studios	本地工作室	Местные студии	Studios locaux	Estúdios locais
+Placed models	已放置模型	Моделей на карте	Modèles placés	Modelos colocados
+Mission packs	任务包	Наборы заданий	Packs de missions	Pacotes de missões
+Travel through the portal	穿过传送门	Пройдите в портал	Traverser le portail	Atravesse o portal
+Getting there	前往方法	Как попасть	Accès	Como chegar
+Use the portal placed by the host.	使用房主放置的传送门。	Войдите в портал хоста.	Utilisez le portail de l’hôte.	Use o portal do anfitrião.
+Walk through the ranch portal to visit the world.	穿过牧场传送门访问世界。	Пройдите в портал на ранчо.	Traversez le portail du ranch pour visiter ce monde.	Atravesse o portal do rancho para visitar o mundo.
+Choose a world, place a portal and walk through it.	选择世界，放置并穿过传送门。	Выберите мир, поставьте портал и войдите.	Choisissez un monde, placez le portail et traversez-le.	Escolha o mundo, coloque o portal e atravesse.
+Refresh list	刷新列表	Обновить список	Actualiser la liste	Atualizar lista
+DLL in Mods:	Mods 中的 DLL	DLL в Mods	DLL dans Mods	DLL em Mods
+Building the DLL in Mods…	正在 Mods 中生成 DLL…	Создание DLL в Mods…	Création de la DLL dans Mods…	Gerando DLL em Mods…
+Maps in Mods load on entry. If there are existing builds, choose Install to review.	进入时加载 Mods 中的地图。已有建筑时选择安装进行检查。	Карты из Mods загружаются при входе. Для проверки построек выберите установку.	Les cartes de Mods se chargent à l’entrée. Choisissez Installer pour vérifier les constructions existantes.	Mapas de Mods carregam na entrada. Escolha Instalar para conferir construções existentes.
+My maps	我的地图	Мои карты	Mes cartes	Meus mapas
+Creator	创作者	Создатель	Créateur	Criador
+Search installed maps	搜索已安装的地图	Поиск установленных карт	Chercher parmi les cartes installées	Buscar mapas instalados
+There are no map DLLs in Mods yet.	Mods 中暂无地图 DLL。	В Mods пока нет DLL карт.	Aucune DLL de carte dans Mods.	Sem DLL de mapas em Mods.
+Reading expansions from Mods…	正在读取 Mods 中的扩展…	Чтение дополнений из Mods…	Lecture des extensions de Mods…	Lendo expansões de Mods…
+elements	元素	элементов	éléments	elementos
+Re-save zone	重新保存区域	Пересохранить зону	Réenregistrer la zone	Salvar área de novo
+X again: removes the map from the save and the list.	再次按 X 从存档和列表中移除地图。	Повторное X удалит карту из сохранения и списка.	Appuyez de nouveau sur X pour retirer la carte de la sauvegarde et de la liste.	X novamente remove o mapa do jogo salvo e da lista.
+Place somewhere else	放在其他地方	В другое место	Placer ailleurs	Colocar em outro lugar
+Installation	安装	Установка	Installation	Instalação
+Remove builds and spawners	移除建筑和生成器	Убрать постройки и генераторы	Retirer constructions et générateurs	Remover construções e geradores
+Delete zone	删除区域	Удалить зону	Supprimer la zone	Excluir área
+Removes this copy’s builds and spawners. Keeps plots and DLL.	移除此副本的建筑和生成器，保留地块和 DLL。	Уберёт постройки и генераторы копии. Участки и DLL останутся.	Retire constructions et générateurs de cette copie. Conserve parcelles et DLL.	Remove construções e geradores da cópia. Mantém lotes e DLL.
+Removes this entire copy, including plots and spawners. Keeps the DLL.	移除整个副本，包括地块和生成器。保留 DLL。	Удалит копию с участками и генераторами. DLL останется.	Retire la copie entière avec parcelles et générateurs. Conserve la DLL.	Remove a cópia inteira, com lotes e geradores. Mantém a DLL.
+Confirm removal	确认移除	Подтвердить удаление	Confirmer le retrait	Confirmar remoção
+Map uninstalled and DLL deleted (	地图已卸载，DLL 已删除（	Карта и DLL удалены (	Carte désinstallée et DLL supprimée (	Mapa desinstalado e DLL excluída (
+pieces).	个部件）。	деталей).	pièces).	peças).
+Map removed from the save (	已从存档中移除地图（	Карта убрана из сохранения (	Carte retirée de la sauvegarde (	Mapa removido do jogo salvo (
+Re-saving “	正在重新保存“	Сохранение «	Enregistrement de «	Salvando de novo “
+” with your progress…	”和进度…	» с прогрессом…	» avec votre progression…	” com seu progresso…
+Mark the two corners again to save “	重新标记两个角以保存“	Снова отметьте два угла для сохранения «	Marquez deux coins pour enregistrer «	Marque dois cantos novamente para salvar “
+Mark two corners (free cam, air OK) to save your first map.	标记两个角保存首张地图，可用自由相机在空中标记。	Отметьте два угла для первой карты. Можно в воздухе в режиме полёта.	Marquez deux coins pour enregistrer la carte, même en vol libre.	Marque dois cantos para salvar o primeiro mapa, inclusive em voo.
+Capture map between two corners	捕捉两角之间的地图	Снять карту между углами	Capturer entre deux coins	Capturar mapa entre dois cantos
+Refresh library	刷新库	Обновить библиотеку	Actualiser la bibliothèque	Atualizar biblioteca
+Expansions folder	扩展文件夹	Папка дополнений	Dossier des extensions	Pasta de expansões
+Reading saved maps…	读取已保存的地图…	Чтение сохранённых карт…	Lecture des cartes enregistrées…	Lendo mapas salvos…
+Preparing map assets…	准备地图资源…	Подготовка объектов карты…	Préparation des objets de carte…	Preparando objetos do mapa…
+This includes entire strokes and polygons with points in the area.	包含在区域内有顶点的完整笔画和多边形。	Включает целые линии и полигоны с точками в зоне.	Inclut les tracés et polygones entiers ayant des points dans la zone.	Inclui traços e polígonos inteiros com pontos na área.
+Keep current installation	保留当前安装	Оставить текущую установку	Garder l’installation actuelle	Manter instalação atual
+Install and keep existing items	安装并保留现有物品	Установить, сохранив объекты	Installer et conserver les objets	Instalar e manter itens
+Kept the installation of	已保留安装	Установка сохранена для	Installation conservée pour	Instalação mantida de
+Area saved. Loading models for	区域已保存，加载模型	Зона сохранена. Загрузка моделей для	Zone enregistrée. Chargement des modèles de	Área salva. Carregando modelos de
+You can edit the title and rebuild the DLL to share it.	编辑标题并重新生成 DLL 即可分享。	Измените название и соберите DLL для публикации.	Modifiez le titre et recréez la DLL pour partager.	Edite o título e gere a DLL de novo para compartilhar.
+Mark two corners and press Enter to build the DLL in Mods.	标记两个角并按 Enter 在 Mods 生成 DLL。	Отметьте два угла и нажмите Enter для создания DLL в Mods.	Marquez deux coins et validez avec Entrée pour créer la DLL dans Mods.	Marque dois cantos e pressione Enter para gerar a DLL em Mods.
+Choose map	选择地图	Выбрать карту	Choisir une carte	Escolher mapa
+You have no maps yet. Capture one first.	还没有地图，请先捕捉一张。	Нет карт. Сначала снимите карту.	Aucune carte. Capturez-en une.	Sem mapas. Capture um primeiro.
+Map title	地图标题	Название карты	Titre de carte	Título do mapa
+Choose another	另选一个	Выбрать другую	Choisir une autre	Escolher outro
+Build DLL	生成 DLL	Собрать DLL	Créer la DLL	Gerar DLL
+Building the DLL…	正在生成 DLL…	Сборка DLL…	Création de la DLL…	Gerando DLL…
+Saving the capture…	正在保存捕捉…	Сохранение снимка…	Enregistrement de la capture…	Salvando captura…
+Remove plot	移除地块	Убрать участок	Retirer la parcelle	Remover lote
+Remove part	移除部件	Убрать деталь	Retirer la pièce	Remover peça
+Polygon	多边形	Полигон	Polygone	Polígono
+Model still loading. You can pick another.	模型仍在加载，可选择其他模型。	Модель загружается. Можно выбрать другую.	Modèle en chargement. Choisissez-en un autre.	Modelo carregando. Você pode escolher outro.
+Players online	在线玩家	Игроки в сети	Joueurs en ligne	Jogadores online
+Download and install	下载并安装	Скачайте и установите	Téléchargez et installez	Baixe e instale
+Complete first	请先完成	Сначала завершите	Terminez d’abord	Conclua primeiro
+Portal ready. Walk into the window.	传送门已就绪。走进窗口。	Портал готов. Войдите в него.	Portail prêt. Traversez la fenêtre.	Portal pronto. Atravesse a janela.
+No return point yet. Place a portal first.	尚无返回点。请先放置传送门。	Нет точки возврата. Сначала поставьте портал.	Aucun point de retour. Placez d’abord un portail.	Sem ponto de retorno. Coloque um portal primeiro.
+Middle	中间	Середина	Milieu	Meio
+Rain	雨	Дождь	Pluie	Chuva
+Slime rain	史莱姆雨	Слаймовый дождь	Pluie de slimes	Chuva de slimes
+Thunderstorm	雷暴	Гроза	Orage	Tempestade
+Wind	风	Ветер	Vent	Vento
+Pollen	花粉	Пыльца	Pollen	Pólen
+Other	其他	Прочее	Autre	Outro
+Light	弱	Слабая	Faible	Leve
+Heavy	强	Сильная	Forte	Forte
+Medium	中	Средняя	Moyenne	Média
+Joining ranch	正在加入牧场	Подключение к ранчо	Connexion au ranch	Entrando no rancho
+Sending	发送中	Отправка	Envoi	Enviando
+Confirming...	确认中…	Подтверждение…	Confirmation…	Confirmando…
+Receiving...	接收中…	Получение…	Réception…	Recebendo…
+Updating...	更新中…	Обновление…	Mise à jour…	Atualizando…
+Guest	访客	Гость	Invité	Convidado
+Host	主机	Хозяин	Hôte	Anfitrião
+Nature	自然	Природа	Nature	Natureza
+Melon	甜瓜	Дыня	Melon	Melão
+Lava	熔岩	Лава	Lave	Lava
+Snow	雪	Снег	Neige	Neve
+Starlight	星光	Звёздный свет	Lumière stellaire	Luz estelar
+Black	黑色	Чёрный	Noir	Preto
+Sanctuary	圣所	Убежище	Sanctuaire	Santuário
+Fields	原野	Поля	Champs	Campos
+Strand	海岸	Берег	Rivage	Costa
+Bluffs	峭壁	Утёсы	Falaises	Penhascos
+Valley	山谷	Долина	Vallée	Vale
+Fruit	水果	Фрукты	Fruits	Frutas
+Veggie	蔬菜	Овощи	Légumes	Vegetais
+Meat	肉类	Мясо	Viande	Carne
+Nectar	花蜜	Нектар	Nectar	Néctar
+Glow	发光	Свечение	Lueur	Brilho
