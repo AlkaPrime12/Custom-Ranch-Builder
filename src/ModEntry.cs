@@ -498,9 +498,6 @@ namespace SlimeCorralSpawn
             try { PaintTool.UpdateStatic(); }
             catch (Exception ex) { LogErrorOnce("PaintTool.UpdateStatic", ex); }
 
-            // (El catálogo de SceneBuilder se llena solo mientras jugás; el menú NO depende de ningún dump.
-            //  El dump manual quedó documentado en SceneBuilder/HOWTO_scan_game_objects.md por si hace falta.)
-
             SaveData.StartupTrace.Mark("restauración de parcelas");
             try { long __t = System.Diagnostics.Stopwatch.GetTimestamp(); Plots.PlotData.UpdateRetry(); ReportPerf("PlotData.UpdateRetry", __t); }
             catch (Exception ex) { Instance?.LoggerInstance.Error($"[UpdateRetry] {ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}"); }

@@ -40,4 +40,6 @@ The private native scene index is generated from a local game installation and i
 - `Catalog/Menu.tsv` contains original menu translations.
 - `tests/` contains standalone checks for saves, maps, missions and other logic.
 
+See [Features and controls](FEATURES.md) for an English guide to each major section. The Community Marketplace files are development source and are excluded from this build. Their endpoint configuration is empty.
+
 Custom Ranch Builder is fan-made and is not affiliated with Monomi Park. Credits to [Starlight](https://github.com/ThatFinn/Starlight), [Ranching Together](https://github.com/pyeight/SlimeRancher2Multiplayer), MelonLoader and everyone who shared feedback.
