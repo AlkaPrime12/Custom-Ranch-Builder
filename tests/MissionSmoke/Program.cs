@@ -48,6 +48,11 @@ using(var table=new StreamReader(asm.GetManifestResourceStream("CRB.Menu"))){
     Console.WriteLine($"PASS {count} menu entries in all 6 language modes");
 }
 current.SetValue(null,Enum.ToObject(current.FieldType,1));
+Check((string)Call("BuilderLog","Text","[Inicio]")=="[Startup]");
+current.SetValue(null,Enum.ToObject(current.FieldType,3));
+Check((string)Call("BuilderLog","Text","[Inicio]")=="[Запуск]");
+current.SetValue(null,Enum.ToObject(current.FieldType,1));
+Console.WriteLine("PASS embedded CSV log translations in English and Russian");
 var legacyText=(Dictionary<string,string[]>)locale.GetField("_t",flags).GetValue(null);
 string Slots(string s)=>string.Join(",",System.Text.RegularExpressions.Regex.Matches(s,@"\{(\d+)[^{}]*\}").Select(m=>m.Groups[1].Value).Distinct().OrderBy(x=>x));
 var gaps=legacyText.Where(kv=>kv.Value.Length!=6||kv.Value.Any(string.IsNullOrWhiteSpace)||kv.Value.Select(Slots).Distinct().Count()!=1).Select(kv=>kv.Key).ToList();

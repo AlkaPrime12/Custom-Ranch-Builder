@@ -50,6 +50,7 @@
     <!-- Never embed exported maps or proprietary game geometry. -->
     <EmbeddedResource Remove="Catalog\Expansions\**" />
     <EmbeddedResource Include="Catalog\Menu.tsv" LogicalName="CRB.Menu" />
+    <EmbeddedResource Include="Catalog\Log.csv" LogicalName="CRB.LogTranslations" />
     <None Remove="Catalog\Expansions\**" />
   </ItemGroup>
   <Target Name="CheckGameReferences" BeforeTargets="ResolveReferences">

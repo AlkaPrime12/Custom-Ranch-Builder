@@ -14,15 +14,37 @@ In Scene Tool, use **F** or **F6** for free camera, **1–4** for move, rotate, 
 
 On a controller, press **L3 + R3** to toggle the menu, **LB / RB** to switch tabs and **LT / RT** to change pages. From the home screen, **X** opens Worlds and **Y** opens the controller guide. These button names follow Xbox layout.
 
-## What is in 2.4.0
+## Worlds
 
-- **Worlds and portals.** Create independent worlds, edit sky and weather, build scenery, and export worlds or expansion areas as mod DLLs.
-- **Custom map.** Shows custom terrain and placed objects alongside world markers. It keeps a cached chart, updates edited areas, and draws expansion areas on the main map.
-- **Scene Tool.** Browse native models, place and edit objects, select groups, adjust their colors, cut or combine shapes, and work with water and lava.
-- **Plots and creatures.** Place working plots, spawners, Gordos, treasure pods and custom slimes.
-- **Missions.** Create intercom stories with dialogue, deliveries, location discoveries, prerequisites and phases. Export them with a world or as a separate mission pack.
-- **Multiplayer.** Uses Starlight for shared mod data and integrates with Ranching Together when it is installed. The host controls shared world and mission state.
-- **Performance and interface.** Progressive loading, retained scenery while moving, cached map sections, quicker group selection, controller navigation and six menu languages.
+Create a studio, place a portal and build a separate world. Set its sky, sea, clouds, sun, moon and weather. Rain, slime rain, thunder, wind and pollen have their own controls. Publish a world as a DLL so another player can install it. The author remains attached to the published world while players can build on top of it.
+
+## Expansions
+
+Capture a built area between two corners and export it as an expansion DLL. Install another creator's expansion through the menu. Expansion scenery appears on the main map, and missions can refer to expansion locations. Exported content uses references to the game's own models.
+
+## Scene Tool
+
+Browse native models by zone, group and type, then place and edit them in the world. Use free camera, move, rotate, scale, snap and duplicate. Select multiple objects with Ctrl+click or a drag rectangle. Ctrl+U adjusts hue, saturation and lightness while preserving the color differences in each selected object. The tool also supports material changes, water, lava, solid shapes, undo and redo.
+
+## Plots, structures and gadgets
+
+Place corrals, gardens, coops, silos, incinerators and ponds. Build structures and free shapes, save prefabs, paint surfaces and place gadgets. Plot upgrades and placed content are saved with the ranch.
+
+## Spawners and custom slimes
+
+Place creature spawners, Gordos and treasure pods. Edit custom slimes with appearance, diet, color bands, plorts and Slimepedia text. Treasure pods can contain items or blueprints and can be connected to missions.
+
+## Missions and intercoms
+
+Create dialogue and delivery stories with multiple phases. Requirements can include items, world or expansion discovery, earlier missions, time limits and a player count. Players interact through an intercom. Mission packs can be exported separately or included with a world.
+
+## Maps and weather
+
+Press M to view the current world. The custom chart draws terrain, rocks, vegetation, water, lava and placed objects with their own colors. It shows plots, remaining Gordos, treasure pods, intercoms and player markers. Cached chart sections are reused when the map reopens and refreshed when content changes.
+
+## Multiplayer, interface and performance
+
+Starlight supplies UI and shared data support. Ranching Together adds multiplayer support. The host owns the shared world and mission state. The menu has controller navigation and English, Spanish, Chinese, Russian, French and Portuguese translations. Loading work is spread across frames, and built scenery stays resident while walking to reduce repeated model loading.
 
 ## Building from source
 
@@ -37,7 +59,7 @@ The private native scene index is generated from a local game installation and i
 ## Project layout
 
 - `src/` contains the mod source.
-- `Catalog/Menu.tsv` contains original menu translations.
+- `Catalog/Menu.tsv` contains menu translations, and `Catalog/Log.csv` contains translated log messages.
 - `tests/` contains standalone checks for saves, maps, missions and other logic.
 
 See [Features and controls](FEATURES.md) for an English guide to each major section. The Community Marketplace files are development source and are excluded from this build. Their endpoint configuration is empty.
