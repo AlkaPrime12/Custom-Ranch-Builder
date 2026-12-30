@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 using UnityEngine;
 using Il2CppGadgetDefinition = Il2Cpp.GadgetDefinition;
 using Il2CppGadgetDirector = Il2Cpp.GadgetDirector;
@@ -48,7 +47,10 @@ namespace SlimeCorralSpawn.Gadgets
                         string id = null;
                         try { id = d.name; } catch { }
                         if (string.IsNullOrEmpty(id)) continue;
-                        list.Add(new GadgetEntry { Id = id, Display = Prettify(id), Def = d, HouseLike = IsHouseLike(id) });
+                        string label = null;
+                        try { label = Starlight.Utils.NamingEUtil.GetName(d, false); } catch { }
+                        list.Add(new GadgetEntry { Id = id, Display = string.IsNullOrWhiteSpace(label) ? id : label,
+                            Def = d, HouseLike = IsHouseLike(id) });
                     }
                 }
             }
@@ -73,14 +75,7 @@ namespace SlimeCorralSpawn.Gadgets
             try
             {
                 if (def == null) return false;
-                var sc = Il2Cpp.SceneContext.Instance;
-                if (sc == null) return false;
-                var sceneGroup = sc.RegionRegistry.CurrentSceneGroup;
-                var model = sc.GameModel.InstantiateGadgetModel(def, sceneGroup, pos, false);
-                if (model == null) return false;
-                Il2CppGadgetDirector.InstantiateGadgetFromModel(model);
-                try { model.eulerRotation = rot.eulerAngles; } catch { }
-                return true;
+                return Starlight.Utils.SpawnEUtil.SpawnGadget(def, pos, rot) != null;
             }
             catch (Exception ex)
             {
@@ -97,21 +92,5 @@ namespace SlimeCorralSpawn.Gadgets
                    s.Contains("cottage") || s.Contains("hovel");
         }
 
-        private static string Prettify(string id)
-        {
-            string s = id;
-            foreach (var suf in new[] { "Gadget", "Definition", "Default" })
-                if (s.EndsWith(suf)) s = s.Substring(0, s.Length - suf.Length);
-            var sb = new StringBuilder();
-            for (int i = 0; i < s.Length; i++)
-            {
-                char c = s[i];
-                if (i > 0 && char.IsUpper(c) && !char.IsUpper(s[i - 1])) sb.Append(' ');
-                sb.Append(c);
-            }
-            string r = sb.ToString().Replace('_', ' ').Trim();
-            if (r.Length == 0) return id;
-            return char.ToUpper(r[0]) + r.Substring(1);
-        }
     }
 }

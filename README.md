@@ -1,8 +1,10 @@
 # Custom Ranch Builder 2.4.0
 
-Build a ranch, create a world, and share what you make in Slime Rancher 2. Custom Ranch Builder brings plots, scenery, gadgets, creatures, missions, weather and a custom map into one in-game menu.
+![Custom Ranch Builder 2.4.0 with Starlight and Ranching Together](docs/images/custom-ranch-builder-2.4.0.jpg)
 
-This source release contains the mod code and its tests. Game files, extracted assets, generated catalogs, saves and dependency binaries are excluded.
+![Custom Ranch Builder logo](docs/images/custom-ranch-builder-logo.png)
+
+Build wherever you want in Slime Rancher 2. Place plots and scenery, make new worlds, add slimes and missions, then share your creations.
 
 ## Get started
 
@@ -54,7 +56,7 @@ The project targets .NET 6. Build with the game's MelonLoader generated interop 
 dotnet build CustomRanchBuilder.csproj -c Release -p:GameDir="C:\path\to\Slime Rancher 2"
 ```
 
-The private native scene index is generated from a local game installation and is intentionally absent here. Builds from this checkout use the live scene scan where available. Some fast loading paths require that local index. No game asset or proprietary dependency is included in the repository.
+The optional native scene index is generated locally from the game. Without it, scene models use the live scan and some loading paths are slower. The index and game assets are not distributed here.
 
 ## Project layout
 
@@ -62,6 +64,6 @@ The private native scene index is generated from a local game installation and i
 - `Catalog/Menu.tsv` contains menu translations, and `Catalog/Log.csv` contains translated log messages.
 - `tests/` contains standalone checks for saves, maps, missions and other logic.
 
-See [Features and controls](FEATURES.md) for an English guide to each major section. The Community Marketplace files are development source and are excluded from this build. Their endpoint configuration is empty.
+See [Features and controls](FEATURES.md) for the full menu guide. The Community Marketplace is currently disabled.
 
 Custom Ranch Builder is fan-made and is not affiliated with Monomi Park. Credits to [Starlight](https://github.com/ThatFinn/Starlight), [Ranching Together](https://github.com/pyeight/SlimeRancher2Multiplayer), MelonLoader and everyone who shared feedback.

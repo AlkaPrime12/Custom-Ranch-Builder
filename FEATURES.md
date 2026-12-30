@@ -44,6 +44,6 @@ Starlight supplies the mod UI and shared data support. Ranching Together is opti
 
 ## Building and data
 
-`CustomRanchBuilder.csproj` compiles the mod from `src/`. The `tests/` folder contains separate checks and is excluded from the mod DLL. `Catalog/Menu.tsv` contains UI translations. The Community Marketplace source is included for development, but its network files are excluded from this build and its endpoint configuration is empty.
+`CustomRanchBuilder.csproj` compiles `src/`. Tests live in `tests/`. Menu translations are in `Catalog/Menu.tsv`, and log translations are in `Catalog/Log.csv`. The Community Marketplace is disabled.
 
-The native scene index, asset catalogs and any game content are generated from an individual's game installation and are excluded from this repository. The source builds without those private files. Features that require their fast lookup path will need a locally generated index.
+The optional scene index comes from your local game installation. Build without it to use the live scene scan. No game files are stored in this repository.

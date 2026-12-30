@@ -192,7 +192,12 @@ namespace SlimeCorralSpawn.Spawners
                 e.IsCustom = id.StartsWith("SlimeDefinition.Modded", StringComparison.OrdinalIgnoreCase);
                 e.Display = CustomSlimes.SlimeLibrary.Label(id) ?? e.Display;
             }
-            if (string.IsNullOrEmpty(e.Display)) e.Display = Prettify(StripDefinitionNoise(id));
+            if (string.IsNullOrEmpty(e.Display))
+            {
+                try { e.Display = Starlight.Utils.NamingEUtil.GetName(t, false); } catch { }
+                if (string.IsNullOrWhiteSpace(e.Display) || e.Display == t.name)
+                    e.Display = Prettify(StripDefinitionNoise(id));
+            }
 
             // ── ICONO ──
             // Para los slimes el icono NO está en IdentifiableType.icon (casi siempre vacío, por eso salían
