@@ -215,11 +215,22 @@ namespace SlimeCorralSpawn.SceneBuilder
             public int Tries;
         }
 
-        private static readonly List<DupJob> _dupQ = new List<DupJob>();
+        private static readonly Queue<DupJob> _dupQ = new();
         internal static bool HasDupPending => _dupQ.Count > 0;
 
-        internal static void CancelDupBatch(List<string> batch) =>
-            _dupQ.RemoveAll(job => ReferenceEquals(batch, job.Batch));
+        internal static bool PendingBatch(List<string> batch)
+        {
+            if(batch!=null)foreach(var job in _dupQ)if(ReferenceEquals(batch,job.Batch))return true;
+            return false;
+        }
+
+        internal static void CancelDupBatch(List<string> batch)
+        {
+            for(int i=_dupQ.Count;i>0;i--){
+                var job=_dupQ.Dequeue();
+                if(!ReferenceEquals(batch,job.Batch))_dupQ.Enqueue(job);
+            }
+        }
 
         /// <summary>Duplica en tandas. Clona el GO vivo (no espera Addressables). Lo que no entra
         /// en el presupuesto queda en cola y se suma a <paramref name="batch"/> al nacer.</summary>
@@ -227,16 +238,17 @@ namespace SlimeCorralSpawn.SceneBuilder
         {
             var batch = new List<string>();
             if (uids == null) return batch;
-            int done = 0;
+            using var edit=ModDataManager.BeginSceneEdit();
+            long until=System.Diagnostics.Stopwatch.GetTimestamp()+System.Diagnostics.Stopwatch.Frequency/500;
             for (int i = 0; i < uids.Count; i++)
             {
-                if (done < budget)
+                if (i < budget && (i==0 || System.Diagnostics.Stopwatch.GetTimestamp()<until))
                 {
                     string neu = DuplicatePlaced(uids[i], offset);
-                    if (!string.IsNullOrEmpty(neu)) { batch.Add(neu); done++; }
-                    else _dupQ.Add(new DupJob { SrcUid = uids[i], Offset = offset, Batch = batch });
+                    if (!string.IsNullOrEmpty(neu)) { batch.Add(neu); }
+                    else _dupQ.Enqueue(new DupJob { SrcUid = uids[i], Offset = offset, Batch = batch });
                 }
-                else _dupQ.Add(new DupJob { SrcUid = uids[i], Offset = offset, Batch = batch });
+                else _dupQ.Enqueue(new DupJob { SrcUid = uids[i], Offset = offset, Batch = batch });
             }
             return batch;
         }
@@ -244,16 +256,19 @@ namespace SlimeCorralSpawn.SceneBuilder
         internal static void TickDupRetry()
         {
             if (_dupQ.Count == 0) return;
+            using var edit=ModDataManager.BeginSceneEdit();
+            long until=System.Diagnostics.Stopwatch.GetTimestamp()+System.Diagnostics.Stopwatch.Frequency/750;
             int n = Mathf.Min(8, _dupQ.Count);
             for (int i = 0; i < n; i++)
             {
-                var job = _dupQ[0];
-                _dupQ.RemoveAt(0);
+                if(i>0 && System.Diagnostics.Stopwatch.GetTimestamp()>=until)break;
+                var job = _dupQ.Dequeue();
+                if(!_placed.ContainsKey(job.SrcUid))continue;
                 string neu = DuplicatePlaced(job.SrcUid, job.Offset);
                 if (string.IsNullOrEmpty(neu))
                 {
                     job.Tries++;
-                    if (job.Tries < 120) _dupQ.Add(job);
+                    if (job.Tries < 120) _dupQ.Enqueue(job);
                     continue;
                 }
                 job.Batch?.Add(neu);
@@ -287,9 +302,10 @@ namespace SlimeCorralSpawn.SceneBuilder
             var src = p.LinkedObject;
             if (src != null && !ConsumableCatalog.IsConsumableZone(p.Zone) && !SceneLiquids.IsSurface(p.Key))
             {
+                GameObject clone=null;
                 try
                 {
-                    var clone = UnityEngine.Object.Instantiate(src);
+                    clone = UnityEngine.Object.Instantiate(src);
                     VerifiedPrefabCache.RetainForClone(src, clone);
                     SceneFinish.RestoreClone(p,clone);
                     clone.SetActive(true);
@@ -317,7 +333,10 @@ namespace SlimeCorralSpawn.SceneBuilder
                     PersistPlaced(entry);
                     return entry.UniqueId;
                 }
-                catch (Exception ex) { ModEntry.LogErrorOnce("DuplicatePlaced.clone:" + p.Key, ex); }
+                catch (Exception ex) {
+                    if(clone!=null)UnityEngine.Object.Destroy(clone);
+                    ModEntry.LogErrorOnce("DuplicatePlaced.clone:" + p.Key, ex);
+                }
             }
 
             var info = SceneModelLibrary.FindModel(p.Zone, p.Key);
@@ -409,6 +428,25 @@ namespace SlimeCorralSpawn.SceneBuilder
         }
 
         // ── carga desde el save ──
+        internal static bool TryUpdateFinish(SceneModelSaveEntry e)
+        {
+            var p = FindPlacedInternal(e?.UniqueId);
+            if (p == null || e.Position?.Length != 3 || e.Rotation?.Length != 4 ||
+                p.NativeId != e.NativeId || p.Zone != e.Zone || p.Key != e.Key ||
+                p.Position.x != e.Position[0] || p.Position.y != e.Position[1] || p.Position.z != e.Position[2] ||
+                p.Rotation.x != e.Rotation[0] || p.Rotation.y != e.Rotation[1] ||
+                p.Rotation.z != e.Rotation[2] || p.Rotation.w != e.Rotation[3]) return false;
+            var scale = ReadScale3(e);
+            if (p.ScaleMul.x != scale.x || p.ScaleMul.y != scale.y || p.ScaleMul.z != scale.z) return false;
+            if (p.Finish != e.Finish || p.TintRgb != e.TintRgb)
+            {
+                p.Finish = e.Finish;
+                p.TintRgb = e.TintRgb;
+                if (p.LiveInstanceId != 0) SceneFinish.Schedule(p);
+            }
+            return true;
+        }
+
         public static void RegisterFromSave(SceneModelSaveEntry e)
         {
             if (e == null || string.IsNullOrEmpty(e.UniqueId)) return;
@@ -417,6 +455,8 @@ namespace SlimeCorralSpawn.SceneBuilder
                 ? new Quaternion(e.Rotation[0], e.Rotation[1], e.Rotation[2], e.Rotation[3])
                 : Quaternion.identity;
             var mul = ReadScale3(e);
+            if (TryUpdateFinish(e)) return;
+            if (_placed.ContainsKey(e.UniqueId)) RemoveFromWorld(e.UniqueId);
             _placed[e.UniqueId] = new PlacedSceneModel
             {
                 UniqueId = e.UniqueId,
@@ -439,6 +479,8 @@ namespace SlimeCorralSpawn.SceneBuilder
         private static bool _timed;
         internal static bool StartupReady=>_placed.Count==0 || (_timed && PendingSpawns==0 && _walkMissing==0 &&
             !_deferredProps && !float.IsNegativeInfinity(_lastRebuild));
+        internal static bool ArrivalTerrainReady=>_placed.Count==0 || (_ctxSince>=0f && _walkMissing==0 &&
+            !_scanning && !float.IsNegativeInfinity(_lastRebuild));
         private static bool _walkTimed;
         private static int _savedTimeSlice;
         private static float _placementQuietUntil;
@@ -465,7 +507,8 @@ namespace SlimeCorralSpawn.SceneBuilder
         private static float _checkWalkAt;
         private static float _floorPhase = -1f;
         private static bool _deferredProps;
-        internal static bool PrioritizingFloors => _floorPhase >= 0f && Time.realtimeSinceStartup - _floorPhase < 4f;
+        internal static bool PrioritizingFloors => _floorPhase >= 0f &&
+            (CustomSlimes.ChartStartup.Active || Time.realtimeSinceStartup - _floorPhase < RestorePolicy.TerrainWaitLimit);
         public static int PendingSpawns => (_scanning ? 1 : 0) + _waitingCount + Mathf.Max(0, _workList.Count - _workCursor);
 
         internal static void NativeReady(string id)
@@ -507,6 +550,17 @@ namespace SlimeCorralSpawn.SceneBuilder
             return true;
         }
 
+        internal static void BeginTerrainArrival(Vector3 position)
+        {
+            EndScan();
+            _playerPos = position;
+            _lastPlayerPosTime = Time.realtimeSinceStartup;
+            _floorPhase = -1f;
+            _checkWalkAt = _idleUntil = nextColliderRepair = 0f;
+            _walkTimed = _timed = false;
+            RequestSpawnRebuild();
+        }
+
         internal static void RequestSpawnRebuild() => _lastRebuild = float.NegativeInfinity;
 
         /// <summary>Zona (cruda) del modelo COLOCADO más cercano al jugador → buena pista de "dónde está parado".
@@ -530,7 +584,6 @@ namespace SlimeCorralSpawn.SceneBuilder
 
         public static void UpdateRetry()
         {
-            try { TickDupRetry(); } catch (Exception ex) { ModEntry.LogErrorOnce("TickDupRetry", ex); }
             if (_placed.Count == 0 || !Placement.RealPlotFactory.ContextReady())
             {
                 _ctxSince = -1f;
@@ -549,7 +602,7 @@ namespace SlimeCorralSpawn.SceneBuilder
                 (_placed.Count == PlacedSceneRenderBudget.ResidentCount || now<_idleUntil) && !float.IsNegativeInfinity(_lastRebuild);
             if (!settled && !_scanning && (now >= _checkWalkAt || float.IsNegativeInfinity(_lastRebuild)))
             {
-                _walkMissing = HasMissingWalkables() ? 1 : 0;
+                _walkMissing = HasMissingWalkables(now) ? 1 : 0;
                 _checkWalkAt = now + (_walkMissing > 0 ? .2f : 1.5f);
             }
             int walkMissing = _walkMissing;
@@ -557,10 +610,13 @@ namespace SlimeCorralSpawn.SceneBuilder
             if (walkMissing == 0) _floorPhase = -1f;
             else if (_floorPhase < 0f) _floorPhase = now;
             bool floorsUrgent = PrioritizingFloors;
+            if(!floorsUrgent && HasDupPending)
+                try { TickDupRetry(); } catch (Exception ex) { ModEntry.LogErrorOnce("TickDupRetry", ex); }
             if (_deferredProps && !floorsUrgent && !_scanning && _workCursor>=_workList.Count) RequestSpawnRebuild();
             try { if(!CustomSlimes.ChartStartup.Active || Time.timeScale>0)TerrainLandingGuard.Tick(now, _ctxSince, walkMissing > 0); }
             catch (Exception ex) { ModEntry.LogErrorOnce("TerrainLandingGuard.Tick", ex); }
             if (NativeSceneLoader.HeavyFrame || (settled && !_prevFrontLoad)) return;
+            if(floorsUrgent && _scanning && !_scanFloors){EndScan();RequestSpawnRebuild();}
 
             // Frames largos no frenan el spawn de pisos: si esperamos, el jugador se cae del mapa.
             if (!floorsUrgent && (Time.unscaledDeltaTime > 0.25f || now < _placementQuietUntil)) return;
@@ -568,7 +624,13 @@ namespace SlimeCorralSpawn.SceneBuilder
             bool exhausted = _workCursor >= _workList.Count;
             float rebuildGap = _waitingCount > 0 ? 5f : CustomSlimes.ChartStartup.Active ? .25f : floorsUrgent ? .35f : 1.5f;
             bool rebuilt = _scanning || float.IsNegativeInfinity(_lastRebuild) || (exhausted && now - _lastRebuild > rebuildGap);
-            if (rebuilt && !RebuildWorkList(now)) return;
+            if (rebuilt && !RebuildWorkList(now))
+            {
+                // The plan is already sorted. Spawn ready ground while other sources resolve.
+                if(floorsUrgent && _scanFloors && _planIndex>=0 && _workCursor<_workList.Count)
+                    ConsumeWorkList(frameStart-NativeSceneLoader.FrameCost,CustomSlimes.ChartStartup.Active?.004f:.0015f,4);
+                return;
+            }
 
             int pending = _workList.Count - _workCursor;
             if (pending <= 0)
@@ -645,7 +707,8 @@ namespace SlimeCorralSpawn.SceneBuilder
             ConsumeWorkList(frameStart - NativeSceneLoader.FrameCost, budget, cap);
         }
 
-        private static bool HasMissingWalkables()
+        private static float nextColliderRepair;
+        private static bool HasMissingWalkables(float now)
         {
             foreach (var kv in _placed)
             {
@@ -653,9 +716,27 @@ namespace SlimeCorralSpawn.SceneBuilder
                 if (p == null || p.Editing || (p.LiveInstanceId != 0 && !p.MissingTerrainCollider)) continue;
                 if (!PlacedCellStreamer.IsDestination(p.Position) &&
                     !PlacedCellStreamer.NearArrival(p.Position,true,Math.Max(Math.Abs(p.ScaleMul.x),Math.Abs(p.ScaleMul.z)))) continue;
-                if (PlacedCellStreamer.ShouldHydrate(p) && PlacedCellStreamer.IsWalkable(p)) return true;
+                if (!PlacedCellStreamer.IsWalkable(p) || !PlacedCellStreamer.ShouldHydrate(p)) continue;
+                if(p.MissingTerrainCollider && p.LiveInstanceId!=0 && now>=nextColliderRepair &&
+                    !NativeSceneLoader.HeavyFrame && (CustomSlimes.ChartStartup.Active || PrioritizingFloors)){
+                    nextColliderRepair=now+.25f;
+                    RepairArrivalCollider(p);
+                    if(!p.MissingTerrainCollider)continue;
+                }
+                return true;
             }
             return false;
+        }
+
+        private static void RepairArrivalCollider(PlacedSceneModel nearest)
+        {
+            if(nearest.LinkedObject==null)return;
+            var info=SceneModelLibrary.FindModel(nearest.Zone,nearest.Key);
+            if(info==null)return;
+            try{
+                SceneModelLibrary.EnsurePlacedColliders(nearest.LinkedObject,info);
+                nearest.MissingTerrainCollider=!SceneModelLibrary.HasSolidCollider(nearest.LinkedObject);
+            }catch(Exception ex){ModEntry.LogErrorOnce("Terrain.ArrivalCollider",ex);}
         }
 
         internal static bool HasPendingTerrainNear(Vector3 point)
@@ -707,9 +788,10 @@ namespace SlimeCorralSpawn.SceneBuilder
                 _scanning=true;
             }
             bool floorsFirst=_scanFloors;
+            bool loadingTerrain=CustomSlimes.ChartStartup.Active && floorsFirst;
             long end=System.Diagnostics.Stopwatch.GetTimestamp()+System.Diagnostics.Stopwatch.Frequency/
-                (CustomSlimes.ChartStartup.Active && Time.unscaledDeltaTime<.022f?600:1500);
-            int limit=Math.Min(Scan.Count,_scanIndex+320);
+                (loadingTerrain?300:CustomSlimes.ChartStartup.Active && Time.unscaledDeltaTime<.022f?600:1500);
+            int limit=Math.Min(Scan.Count,_scanIndex+(loadingTerrain?960:320));
             while(_scanIndex<limit)
             {
                 if((_scanIndex & 15)==0 && System.Diagnostics.Stopwatch.GetTimestamp()>=end)return false;
@@ -717,6 +799,10 @@ namespace SlimeCorralSpawn.SceneBuilder
                 if(p==null || !_placed.TryGetValue(p.UniqueId,out var live) || live!=p)continue;
                 // Destroyed Unity roots are detected incrementally by PlacedSceneRenderBudget.
                 if(p.Editing || p.LiveInstanceId!=0)continue;
+                if(floorsFirst && !PlacedCellStreamer.IsWalkable(p)){
+                    _deferredProps=true;
+                    continue;
+                }
                 if(!PlacedCellStreamer.ShouldHydrate(p))
                 {
                     // Only retain nearby expansion templates from zones already being opened.
@@ -731,13 +817,6 @@ namespace SlimeCorralSpawn.SceneBuilder
                 }
                 _scanMissing=true;
                 if(retryAt.TryGetValue((p.Zone,p.Key,p.NativeId),out float retry) && now<retry)continue;
-                if (floorsFirst && !PlacedCellStreamer.IsWalkable(p))
-                {
-                    _deferredProps = true;
-                    var src=NativeSceneLoader.Index?.Find(p.Zone,p.Key,p.NativeId);
-                    if(src!=null && !src.Prefab)DeferredSources.Add(src);
-                    continue;
-                }
                 string ck = p.Zone + "/" + p.Key;
                 var info = SceneModelLibrary.FindExactModel(p.Zone, p.Key);
                 if (info == null && NativeSceneLoader.Index?.Find(p.Zone, p.Key) == null && _terrainIndexChecked.Add(ck))
@@ -765,11 +844,11 @@ namespace SlimeCorralSpawn.SceneBuilder
                     if (_ownedChecked.Add(ck)) { try { SceneModelLibrary.EnsureOwnedCopy(info); } catch { } }
                 }
                 bool destination = PlacedCellStreamer.IsDestination(p.Position);
-                p.SpawnPriority = walk ? (destination ? 0 : 1) : (destination ? 2 : 3);
+                p.SpawnPriority = walk ? (destination ? 0 : 1) : (destination ? 3 : 4);
                 p.SortKey = PlacedCellStreamer.ArrivalDistanceSquared(p.Position, _playerPos);
                 if(!destination){
                     float reach=PlacedCellStreamer.ExpansionReach(walk,Math.Max(Math.Abs(p.ScaleMul.x),Math.Abs(p.ScaleMul.z)));
-                    if(p.SortKey>reach*reach)p.SpawnPriority=walk?4:5;
+                    if(p.SortKey>reach*reach)p.SpawnPriority=walk?2:5;
                 }
                 Plan.Add(p);
                 if (!native) pendKeys.Add(ck);
@@ -815,6 +894,7 @@ namespace SlimeCorralSpawn.SceneBuilder
                 attempted++;
                 if (p.Editing || p.LinkedObject != null || !PlacedCellStreamer.ShouldHydrate(p) ||
                     !_placed.TryGetValue(p.UniqueId, out var current) || current != p) continue;
+                if(PrioritizingFloors && !PlacedCellStreamer.IsWalkable(p)){_deferredProps=true;continue;}
                 var key=(p.Zone,p.Key,p.NativeId);
                 if(retryAt.TryGetValue(key,out float when) && when>now)continue;
                 var info = SceneModelLibrary.FindModel(p.Zone, p.Key);
@@ -1079,10 +1159,10 @@ namespace SlimeCorralSpawn.SceneBuilder
                 fresh.SetActive(true);
                 p.LinkedObject = fresh;
                 p.NativeScale = NativeFromLive(fresh.transform.localScale, p.ScaleMul);
-                CustomSlimes.WorldMapLayer.RefreshSurface(id);
                 fresh = null; // la instancia tiene dueño desde este punto
                 old.SetActive(false);
                 UnityEngine.Object.Destroy(old);
+                CustomSlimes.WorldMapLayer.RefreshSurface(id);
                 SceneThumbnailRenderer.InvalidateMatching(new HashSet<string> { p.Zone + "/" + p.Key });
             }
             catch (Exception ex) { ModEntry.LogErrorOnce("SceneBuilder.Refresh:" + p.Key, ex); }
@@ -1138,6 +1218,8 @@ namespace SlimeCorralSpawn.SceneBuilder
                 catch { }
             }
             _placed.Clear();
+            _dupQ.Clear();
+            nextColliderRepair=0;
             PlacedSceneRenderBudget.Clear();
             PlacedCellStreamer.Clear();
             AssetAdoptions.Clear();
@@ -1310,7 +1392,7 @@ namespace SlimeCorralSpawn.SceneBuilder
         /// <summary>Rehidrata un registro sin GO (streaming). Conserva tamaño si había bounds previos.</summary>
         private static void RespawnOneInternal(PlacedSceneModel p, SceneModelInfo info)
         {
-            if (p == null || p.Editing || p.LinkedObject != null) return;
+            if (p == null || p.Editing || p.LinkedObject != null || FindPlacedInternal(p.UniqueId) != p) return;
             if (info == null) return;
             bool wantsCol = SceneModelLibrary.ShouldCollide(info);
             var mul = p.ScaleMul.sqrMagnitude > 0.00001f ? p.ScaleMul : Vector3.one * (p.Scale <= 0f ? 1f : p.Scale);

@@ -984,6 +984,7 @@ namespace SlimeCorralSpawn.UI
         {
             return FloorQueue.Count != 0 || DetailQueue.Count != 0 || auditIndex < audit.Count;
         }
+        internal static bool HasPendingFloorRestore()=>FloorQueue.Count!=0;
 
         private static readonly List<PlacedStructureData> audit = new();
         private static int auditIndex;

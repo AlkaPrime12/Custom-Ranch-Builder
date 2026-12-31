@@ -594,14 +594,8 @@ namespace SlimeCorralSpawn.SaveData
             if (currentData.SceneModels == null) currentData.SceneModels = new List<SceneModelSaveEntry>();
             var models = currentData.SceneModels;
             if (string.IsNullOrEmpty(m?.UniqueId)) return;
-            if (_indexedModels != models || _indexedCount != models.Count)
-            {
-                SceneSlots.Clear();
-                for (int i = 0; i < models.Count; i++)
-                    if (models[i]?.UniqueId is string id) SceneSlots[id] = i;
-                _indexedModels = models;
-            }
-            if (SceneSlots.TryGetValue(m.UniqueId, out int index) && models[index]?.UniqueId == m.UniqueId)
+            int index = SceneIndex(models, m.UniqueId);
+            if (index >= 0)
                 models[index] = m;
             else
             {
@@ -610,6 +604,29 @@ namespace SlimeCorralSpawn.SaveData
             }
             _indexedCount = models.Count;
             QueueSceneSave();
+        }
+
+        private static int SceneIndex(List<SceneModelSaveEntry> models, string id)
+        {
+            if (_indexedModels == models && _indexedCount == models.Count)
+            {
+                if (!SceneSlots.TryGetValue(id, out int slot)) return -1;
+                if (models[slot]?.UniqueId == id) return slot;
+            }
+            SceneSlots.Clear();
+            for (int i = 0; i < models.Count; i++)
+                if (models[i]?.UniqueId is string key) SceneSlots[key] = i;
+            _indexedModels = models;
+            _indexedCount = models.Count;
+            return SceneSlots.TryGetValue(id, out int index) ? index : -1;
+        }
+
+        internal static SceneModelSaveEntry FinishTarget(string id)
+        {
+            var models = currentData?.SceneModels;
+            if (models == null || string.IsNullOrEmpty(id)) return null;
+            int slot = SceneIndex(models, id);
+            return slot < 0 ? null : models[slot];
         }
 
         public static void RemoveSceneModel(string uniqueId)

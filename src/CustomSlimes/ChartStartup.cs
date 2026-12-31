@@ -86,8 +86,12 @@ namespace SlimeCorralSpawn.CustomSlimes
                 bool structures=UI.StructureManager.HasPendingRestore();
                 bool local=Plots.PlotData.Registered && restored && !plots && !structures;
                 float held=now-holdStarted;
+                bool terrain=Plots.PlotData.Registered && SceneBuilderManager.ArrivalTerrainReady &&
+                    !UI.StructureManager.HasPendingFloorRestore();
                 // RT may deliver its first snapshot only after gameplay starts.
-                if(lastFrame==Time.frameCount || RestorePolicy.Release((int)PerformanceMode.Current,held,network,local,WorldMapLayer.Prepared)){
+                if(lastFrame==Time.frameCount || RestorePolicy.ReleaseWithTerrain((int)PerformanceMode.Current,held,network,terrain,local,WorldMapLayer.Prepared)){
+                    if(!network && !terrain && held>=RestorePolicy.TerrainWaitLimit)
+                        ModEntry.LogInfo("[Loading] Arrival terrain is still unavailable. Continuing with landing protection.");
                     ModEntry.LogInfo($"[WorldMap] Native loading {now-started:0.00}s · CRB wait {held:0.00}s · pending {pending}, sync {network}, nearby {restored}, plots pending {plots}, structures pending {structures}, chart {WorldMapLayer.Prepared}");
                     Stop();return;
                 }
@@ -106,8 +110,9 @@ namespace SlimeCorralSpawn.CustomSlimes
             if(!Plots.PlotData.Registered || RanchNetwork.AwaitingInitialState)return;
             SceneModelLibrary.Tick();
             PlacedCellStreamer.Tick();
-            UI.StructureManager.UpdateRetry();
             SceneBuilderManager.UpdateRetry();
+            UI.StructureManager.UpdateRetry();
+            if(SceneBuilderManager.PrioritizingFloors)return;
             if(SceneBuilderManager.PendingSpawns==0)SceneBuilderManager.ProcessMaintenance();
             SceneFinish.Tick();
         }

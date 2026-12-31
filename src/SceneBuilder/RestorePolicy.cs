@@ -4,6 +4,15 @@ namespace SlimeCorralSpawn.SceneBuilder
 {
     internal static class RestorePolicy
     {
+        internal const float TerrainWaitLimit = 8f;
+        internal static bool ReleaseWithTerrain(int mode, float held, bool waitingForHost,
+            bool terrainReady, bool localReady, bool chartReady)
+        {
+            if (waitingForHost) return true;
+            if (!terrainReady) return held >= TerrainWaitLimit;
+            return Release(mode, held, false, localReady, chartReady);
+        }
+
         // The loading screen only owns the arrival area. A large model may
         // extend under the player even when its pivot is outside the radius.
         internal static float Reach(int mode, bool terrain, float scale, int phase)

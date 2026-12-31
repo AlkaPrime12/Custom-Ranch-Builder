@@ -72,6 +72,37 @@ Check(ShiftRgb(0xff0000,-120,0,0)==0x0000ff && ShiftRgb(0x808080,55,87,0)==0x808
 Check(ShiftRgb(0xff0000,0,-100,0)==0x808080 && ShiftRgb(0x2a79b0,0,0,100)==0xffffff);
 Check(ShiftRgb(0xffffff,0,0,-100)==0 && ShiftRgb(0x3705a2,0,0,0)==0x3705a2);
 var grade=Activator.CreateInstance(Get("ToneShift"),120,-13,17);
+{
+    const string multi = "CRB.parts.1:{\"-1\":{\"Source\":\"stone\",\"Tint\":0},\"1000000\":{\"Source\":\"grass\",\"Tint\":12}}";
+    var multiPaint = (string)Call("SceneFinish","Recolored",multi,13579);
+    using var doc = JsonDocument.Parse(multiPaint.Substring("CRB.parts.1:".Length));
+    Check(doc.RootElement.GetProperty("1000000").GetProperty("Tint").GetInt32()==13579);
+    Check(doc.RootElement.GetProperty("1000000").GetProperty("Source").GetString()=="grass");
+    Check(doc.RootElement.GetProperty("-1").GetProperty("Source").GetString()=="stone");
+    var indexRows = (System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(Get("SceneModelSaveEntry")));
+    for(int i=0;i<5000;i++)indexRows.Add(Load("SceneModelSaveEntry",new{UniqueId="rock"+i}));
+    int Index(string id)=>(int)Call("ModDataManager","SceneIndex",indexRows,id);
+    Check(Index("rock0")==0);
+    (indexRows[0],indexRows[4999])=(indexRows[4999],indexRows[0]);
+    Check(Index("rock0")==4999 && Index("rock4999")==0 && Index("missing")==-1);
+    var seenSlots = new HashSet<int>();
+    for(int i=0;i<5000;i++)Check(seenSlots.Add(Index("rock"+i)));
+    Check(indexRows.Count==5000 && !seenSlots.Contains(-1));
+    float Weight(float dt)=>(float)Call("PortalViewModel","Blend",dt);
+    Check(Weight(0)==0 && Weight(.02f)>0 && Weight(.02f)<1);
+    Check(Math.Abs(1-Weight(.02f)-Math.Pow(1-Weight(.01f),2))<.00001);
+    Console.WriteLine("Multi-material tint, reordered 5000-model index and viewmodel damping PASS");
+}
+{
+    var copies=Enumerable.Range(0,24).Select(i=>"copy"+i).ToList();
+    Call("SceneSelection","SelectCopies",copies);
+    for(int i=24;i<5000;i++)Call("SceneSelection","AddFromDuplicate",copies,"copy"+i);
+    Call("SceneSelection","AddFromDuplicate",copies,"copy150");
+    Check((int)Call("SceneSelection","get_Count")==5000);
+    Call("SceneSelection","Clear");
+    Call("SceneSelection","AddFromDuplicate",copies,"copy5000");
+    Check((int)Call("SceneSelection","get_Count")==0);
+}
 var savedFinish=(string)Call("SceneFinish","Shifted","CRB.mat/Stone",grade);
 Check(Call("SceneFinish","ToneOf",savedFinish).Equals(grade));
 Check((string)Call("SceneFinish","Shifted",savedFinish,Activator.CreateInstance(Get("ToneShift")))=="CRB.mat/Stone");
@@ -476,6 +507,9 @@ Console.WriteLine("Unzoned buildings, models and floors without duplicate expans
 for(int mode=0;mode<=2;mode++){
     float Reach(bool terrain,float scale,int phase)=>(float)Call("RestorePolicy","Reach",mode,terrain,scale,phase);
     bool Release(float wait,bool remote,bool nearby,bool chart)=>(bool)Call("RestorePolicy","Release",mode,wait,remote,nearby,chart);
+    bool Gate(float wait,bool remote,bool terrain)=>(bool)Call("RestorePolicy","ReleaseWithTerrain",mode,wait,remote,terrain,true,true);
+    Check(!Gate(0,false,false) && !Gate(7.9f,false,false) && Gate(8,false,false));
+    Check(Gate(0,true,false) && Gate(0,false,true));
     Check(Reach(true,1,0)>Reach(false,1,0) && Reach(true,4,0)>Reach(true,1,0));
     Check(Reach(false,1,0)<Reach(false,1,1) && Reach(false,1,1)<Reach(false,1,2));
     Check(!Release(0,false,false,true) && Release(0,false,true,true));

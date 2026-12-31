@@ -8,11 +8,41 @@ namespace SlimeCorralSpawn.SceneBuilder
     internal static class SceneFinish
     {
         internal record Original(MeshRenderer Renderer, Material[] Materials, MaterialPropertyBlock Block,MaterialPropertyBlock[] Slots);
-        private static readonly Queue<(PlacedSceneModel model,float time,int attempts)> Work=new();
+        private static readonly Queue<PlacedSceneModel> Work=new();
+        private static readonly Dictionary<PlacedSceneModel,(float time,int attempts)> Pending=new();
         private static readonly Dictionary<string,Material> Cache=new();
         private static readonly string[] Colors={"_BaseColor","_Color","_TintColor","_TopColor","_MainColor","_ColorTint","_BottomColor","_SideColor","_AlbedoColor","_ColorA","_ColorB"};
-        internal static void Clear(){Work.Clear();Cache.Clear();ToneTextures.Clear();GameSurfaces.Clear();}
-        internal static void Schedule(PlacedSceneModel p)=>Work.Enqueue((p,0,0));
+        internal static void Clear(){Work.Clear();Pending.Clear();Cache.Clear();ToneTextures.Clear();GameSurfaces.Clear();}
+        internal static void Schedule(PlacedSceneModel p)
+        {
+            if(p==null)return;
+            if(!Pending.ContainsKey(p))Work.Enqueue(p);
+            Pending[p]=default;
+        }
+
+        internal static bool Commit(PlacedSceneModel p,string finish,int tint)
+        {
+            if(p==null || SceneBuilderManager.FindPlacedInternal(p.UniqueId)!=p)return false;
+            var row=SaveData.ModDataManager.FinishTarget(p.UniqueId);
+            if(row==null || row.Key!=p.Key || row.Zone!=p.Zone || row.NativeId!=p.NativeId)return false;
+            row.Finish=p.Finish=finish;
+            row.TintRgb=p.TintRgb=tint;
+            if(p.LiveInstanceId!=0)Schedule(p);
+            SaveData.ModDataManager.QueueSceneSave();
+            return true;
+        }
+
+        internal static void PaintPlaced(PlacedSceneModel p,int index,bool texture,string source,int tint)
+        {
+            var before=p.Finish;
+            int oldTint=p.TintRgb;
+            try{
+                Paint(p,index,texture,source,tint);
+                if(Commit(p,p.Finish,p.TintRgb))return;
+            }catch(Exception e){ModEntry.LogErrorOnce("SceneFinish.Paint",e);}
+            p.Finish=before;
+            p.TintRgb=oldTint;
+        }
         internal static string Id(SceneModelInfo model)=>model.Zone+"\n"+model.Key;
 
         internal record Style(string Source,int Tint){
@@ -26,6 +56,12 @@ namespace SlimeCorralSpawn.SceneBuilder
         internal static string Shifted(string finish,ToneShift value){
             var parts=Read(finish);
             parts[-1]=parts[-1] with{Shift=value};
+            return Encode(parts);
+        }
+        internal static string Recolored(string finish,int tint){
+            var parts=Read(finish);
+            foreach(int key in new List<int>(parts.Keys))
+                if(key>=0)parts[key]=parts[key] with{Tint=tint};
             return Encode(parts);
         }
         internal static void ShowTone(PlacedSceneModel p,ToneShift shift,int? previewTint=null){
@@ -155,20 +191,21 @@ namespace SlimeCorralSpawn.SceneBuilder
             float now=Time.realtimeSinceStartup;
             long end=System.Diagnostics.Stopwatch.GetTimestamp()+System.Diagnostics.Stopwatch.Frequency/1600;
             int count=Math.Min(Work.Count,10);
-            while(count-->0 && Work.TryDequeue(out var job))
+            while(count-->0 && Work.TryDequeue(out var p))
             {
-                var p=job.model;
+                if(!Pending.Remove(p,out var job))continue;
                 if(p.LinkedObject==null || SceneBuilderManager.FindPlacedInternal(p.UniqueId)!=p)continue;
-                if(job.time>now){Work.Enqueue(job);continue;}
+                if(job.time>now){Pending[p]=job;Work.Enqueue(p);continue;}
                 if(p.Finish==null && p.TintRgb==0 && p.Originals==null)continue;
-                var material=Read(p.Finish);
-                if(!Ready(material))
-                {
-                    if(job.attempts<90 || p.Finish?.Contains(GameSurfaces.Prefix)==true)Work.Enqueue((p,now+(job.attempts<10?.6f:5f),job.attempts+1));
-                    else UI.PlotsMenuUI.Notify("Material unavailable / Material no disponible");
-                    if(job.attempts!=0 || p.Finish?.Contains(GameSurfaces.Prefix)==true)continue;
-                }
-                Apply(p,material);
+                try{
+                    var material=Read(p.Finish);
+                    bool ready=Ready(material);
+                    if(!ready && job.attempts<90){
+                        Pending[p]=(now+(job.attempts<10?.6f:5f),job.attempts+1);
+                        Work.Enqueue(p);
+                    }
+                    if(ready || job.attempts==0)Apply(p,material);
+                }catch(Exception e){ModEntry.LogErrorOnce("SceneFinish.Apply",e);}
                 if(System.Diagnostics.Stopwatch.GetTimestamp()>=end)break;
             }
         }
@@ -199,15 +236,14 @@ namespace SlimeCorralSpawn.SceneBuilder
                 var part=p.Originals[j];
                 var r=part.Renderer;
                 if(r==null)continue;
-                var mats=(Material[])part.Materials.Clone();
-                r.sharedMaterials=mats;
+                var mats=part.Materials;
                 r.SetPropertyBlock(part.Block.isEmpty?null:part.Block);
                 for(int i=0;i<mats.Length;i++){
                     var m=mats[i];
                     if(m==null || shift==default)ToneTextures.Release(r,i);
                     r.SetPropertyBlock(part.Slots[i],i);
                     var style=Effective(styles,Slot(j,i),previewTint??p.TintRgb);
-                    int tint=style.Tint;
+                    int tint=previewTint??style.Tint;
                     if(m==null || (tint==0 && style.Source==null && shift==default))continue;
                     var block=new MaterialPropertyBlock();
                     if(part.Slots[i]!=null)r.GetPropertyBlock(block,i);else r.GetPropertyBlock(block);

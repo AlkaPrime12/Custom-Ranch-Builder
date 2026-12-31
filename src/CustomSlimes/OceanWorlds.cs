@@ -457,10 +457,9 @@ namespace SlimeCorralSpawn.CustomSlimes
             else WorldSky.Restore();
             StructureManager.RefreshRestore();
             PlacedCellStreamer.DropDisallowed();
-            if (_live != null) PlacedCellStreamer.PreloadAround(Origin(_live), 80f);
-            else if (ModDataManager.GetCurrentData()?.WorldReturn is { Length: 3 } r)
-                PlacedCellStreamer.PreloadAround(new Vector3(r[0], r[1], r[2]), 140f);
-            SceneBuilderManager.RequestSpawnRebuild();
+            // A saved position can be on the opposite side of the island from its portal.
+            PlacedCellStreamer.PreloadAround(player, _live != null ? 80f : 140f);
+            SceneBuilderManager.BeginTerrainArrival(player);
         }
 
         private static GameObject starterRoot;
@@ -597,11 +596,11 @@ namespace SlimeCorralSpawn.CustomSlimes
             }
             if (_destination is Vector3 dest)
             {
-                Vector3 land = Gadgets.PlayerSafety.SafeLanding(dest, dest);
-                Move(player, land);
                 if (Time.timeScale != 0f || now > _deadline)
                 {
                     _destination = null;
+                    Vector3 land = Gadgets.PlayerSafety.SafeLanding(dest, dest);
+                    if ((player.Position-land).sqrMagnitude > .0025f) Move(player, land);
                     ApplyBubble(land);
                 }
                 return;

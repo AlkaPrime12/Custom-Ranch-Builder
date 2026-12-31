@@ -521,12 +521,12 @@ namespace SlimeCorralSpawn
             try { long __t = System.Diagnostics.Stopwatch.GetTimestamp(); Plots.PlotData.UpdateContentCapture(); ReportPerf("PlotData.ContentCapture", __t); }
             catch (Exception ex) { Instance?.LoggerInstance.Error($"[ContentCapture] {ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}"); }
 
-            try { long __t = System.Diagnostics.Stopwatch.GetTimestamp(); UI.StructureManager.UpdateRetry(); ReportPerf("StructureManager.UpdateRetry", __t); }
-            catch (Exception ex) { Instance?.LoggerInstance.Error($"[StructureRetry] {ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}"); }
-
             SaveData.StartupTrace.Mark("modelos del mapa");
             try { long __t = System.Diagnostics.Stopwatch.GetTimestamp(); SceneBuilder.SceneBuilderManager.UpdateRetry(); ReportPerf("SceneBuilder.UpdateRetry", __t); }
             catch (Exception ex) { LogErrorOnce("SceneBuilderManager.UpdateRetry", ex); }
+
+            try { long __t = System.Diagnostics.Stopwatch.GetTimestamp(); UI.StructureManager.UpdateRetry(); ReportPerf("StructureManager.UpdateRetry", __t); }
+            catch (Exception ex) { Instance?.LoggerInstance.Error($"[StructureRetry] {ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}"); }
 
             try { SceneBuilder.SceneBuilderManager.ProcessMaintenance(); }
             catch (Exception ex) { LogErrorOnce("SceneBuilderManager.ProcessMaintenance", ex); }

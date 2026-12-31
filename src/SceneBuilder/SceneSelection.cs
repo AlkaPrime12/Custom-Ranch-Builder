@@ -26,6 +26,7 @@ namespace SlimeCorralSpawn.SceneBuilder
         private static Vector3 orientedCenter,orientedExtents;
         internal static void Invalidate()=>expires=orientedUntil=0;
 
+        internal static bool BuildingCopies=>SceneBuilderManager.PendingBatch(_duplicateBatch);
         public static int Count => _uids.Count;
         public static bool HasAny => _uids.Count > 0;
         public static IReadOnlyList<string> Uids => _uids;
@@ -67,6 +68,12 @@ namespace SlimeCorralSpawn.SceneBuilder
             if(!add)Clear();
             _duplicateBatch=null;
             foreach(string uid in ids)AddUid(uid);
+        }
+
+        internal static void SelectCopies(List<string> created)
+        {
+            SetGroup(created,false);
+            _duplicateBatch=created;
         }
 
         internal static void AddFromDuplicate(List<string> batch, string uid)
@@ -286,9 +293,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             }
             if (created.Count > 0 || SceneBuilderManager.HasDupPending)
             {
-                _uids.Clear();members.Clear();Invalidate();
-                _duplicateBatch = created;
-                if (created.Count > 0) SetGroup(created,true);
+                SelectCopies(created);
             }
             return created;
         }

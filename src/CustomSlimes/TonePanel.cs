@@ -41,10 +41,11 @@ namespace SlimeCorralSpawn.CustomSlimes
         static float toneDue;
         internal static void OpenTone(){
             if(RanchNetwork.ReadOnly || toneOpen)return;
+            if(SceneSelection.BuildingCopies){SceneBuilderTool.SetNotice(Loc.T("st_loading"));return;}
             tones.Clear();
             foreach(var uid in SceneSelection.Uids){
                 var model=SceneBuilderManager.FindPlacedInternal(uid);
-                if(model?.LinkedObject!=null)tones.Add(new(uid,model.Finish,SceneFinish.ToneOf(model.Finish),model.TintRgb,Role(model.Key,tones.Count)));
+                if(model!=null)tones.Add(new(uid,model.Finish,SceneFinish.ToneOf(model.Finish),model.TintRgb,Role(model.Key,tones.Count)));
             }
             if(tones.Count==0){SceneBuilderTool.SetNotice(T("Seleccioná un modelo de escena","Select a scene model"));return;}
             if(!RanchNavigation.Request(RanchNavigation.Source.Tone))tones.Clear();
@@ -121,6 +122,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             tones.Clear();ToneTextures.EndPreview();
         }
         static void CommitTone(){
+            if(!toneOpen)return;
             if(RanchNetwork.ReadOnly || change==default && colors==null){_menu.Close();return;}
             var changes=new List<(string uid,string before,string after,int oldTint,int newTint)>();
             foreach(var edit in tones){
@@ -128,21 +130,19 @@ namespace SlimeCorralSpawn.CustomSlimes
                 if(model==null||model.Finish!=edit.Finish)continue;
                 var shifted=SceneFinish.Shifted(edit.Finish,edit.Base.Plus(change));
                 int tint=colors?[edit.Role]??edit.Original;
+                if(colors!=null)shifted=SceneFinish.Recolored(shifted,tint);
                 if(model.TintRgb==edit.Original && (shifted!=edit.Finish || tint!=edit.Original))
                     changes.Add((edit.Id,edit.Finish,shifted,edit.Original,tint));
             }
             void Set(bool forward){
                 if(RanchNetwork.ReadOnly)return;
+                using var batch=ModDataManager.BeginSceneEdit();
                 foreach(var item in changes){
                     var model=SceneBuilderManager.FindPlacedInternal(item.uid);
                     if(model==null || model.Finish!=(forward?item.before:item.after))continue;
                     if(model.TintRgb!=(forward?item.oldTint:item.newTint))continue;
-                    model.TintRgb=forward?item.newTint:item.oldTint;
-                    model.Finish=forward?item.after:item.before;
-                    SceneBuilderManager.PersistPlaced(model);
-                    if(!toneOpen)SceneFinish.Schedule(model);
+                    SceneFinish.Commit(model,forward?item.after:item.before,forward?item.newTint:item.oldTint);
                 }
-                WorldMapLayer.Dirty();
             }
             if(changes.Count>0){
                 Set(true);

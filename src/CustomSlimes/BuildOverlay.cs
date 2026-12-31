@@ -491,9 +491,10 @@ namespace SlimeCorralSpawn.CustomSlimes
             private static void PaintZone(bool texture,string source,int tint)
             {
                 if(target==null)return;
-                SceneFinish.Paint(target,ZoneId,texture,source,tint);
-                if(target==Tool.Draft)Tool.UpdateDraft();
-                else{SceneBuilderManager.PersistPlaced(target);SceneFinish.Schedule(target);}
+                if(target==Tool.Draft){
+                    SceneFinish.Paint(target,ZoneId,texture,source,tint);
+                    Tool.UpdateDraft();
+                }else if(!SaveData.RanchNetwork.ReadOnly)SceneFinish.PaintPlaced(target,ZoneId,texture,source,tint);
                 revision++;
             }
             private static readonly int[] Swatches={0xffffff,0xffd692,0xff8a64,0xe64364,0xa46adb,0x575099,

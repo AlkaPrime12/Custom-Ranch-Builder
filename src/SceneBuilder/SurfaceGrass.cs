@@ -617,7 +617,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             if (camera == null) return;
             float now = Time.realtimeSinceStartup;
             var eye = camera.transform.position;
-            if (SceneBuilderManager.PrioritizingFloors && Tiles.Count == 0 && !CustomSlimes.OceanWorlds.InWorld) return;
+            if (SceneBuilderManager.PrioritizingFloors) return;
             if (!Prepare(now)) return;
             bool busy=NativeSceneLoader.HeavyFrame && Time.frameCount%4!=0;
             bool light = SceneBuilderManager.PrioritizingFloors || Time.unscaledDeltaTime > .024f;

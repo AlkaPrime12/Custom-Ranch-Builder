@@ -219,8 +219,11 @@ namespace SlimeCorralSpawn.SaveData
                     if(Plots.PlotData.UpdateSnapshot(entry))remove.Plots.Remove(entry.UniqueId);
                 }
             }
+            bool modelsChanged=remove.Models.Count!=0;
+            foreach(var x in add.SceneModels)
+                if(SceneBuilderManager.TryUpdateFinish(x))remove.Models.Remove(x.UniqueId);
             AreaMapService.RemoveFromWorld(remove);
-            bool chartChanged=remove.Models.Count!=0||remove.Structures.Count!=0||remove.Polygons.Count!=0||
+            bool chartChanged=modelsChanged||remove.Structures.Count!=0||remove.Polygons.Count!=0||
                 changes.ContainsKey("cPortal")||remove.Zones.Any(id=>{
                     var before=data.AreaZones.Find(x=>x?.Id==id);
                     var after=copy.AreaZones.Find(x=>x?.Id==id);
@@ -235,7 +238,7 @@ namespace SlimeCorralSpawn.SaveData
             foreach(var x in add.Structures)UI.StructureManager.RegisterFromSave(x);
             foreach(var x in add.Strokes)Placement.FreeDrawTool.RegisterFromSave(x);
             foreach(var x in add.Polygons)Placement.PolygonTool.RegisterFromSave(x);
-            foreach(var x in add.SceneModels)SceneBuilderManager.RegisterFromSave(x);
+            foreach(var x in add.SceneModels)if(remove.Models.Contains(x.UniqueId))SceneBuilderManager.RegisterFromSave(x);
             if(remove.Models.Count!=0)SceneBuilderManager.RequestSpawnRebuild();
             if(add.Spawners.Count>0)Spawners.SpawnerManager.AttachImported(add.Spawners);
             if(proposal)ModDataManager.Save();

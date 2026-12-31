@@ -28,7 +28,9 @@ namespace SlimeCorralSpawn.CustomSlimes
 
         internal static void OpenFinish(bool textures)
         {
-            _paintIds=SceneSelection.Uids.ToArray();
+            if(SceneSelection.BuildingCopies){SceneBuilderTool.SetNotice(Loc.T("st_loading"));return;}
+            _paintIds=SceneSelection.Uids.Distinct().ToArray();
+            if(_paintIds.Length==0)return;
             var p=SceneBuilderManager.FindPlacedInternal(_paintIds[0]);
             if(p==null)return;
             parts=_paintIds.Length==1?SceneFinish.Zones(p.LinkedObject).ToArray():Array.Empty<(int,string)>();
@@ -38,14 +40,15 @@ namespace SlimeCorralSpawn.CustomSlimes
         }
         private static void CommitFinish(string source,int tint)
         {
+            if(SaveData.RanchNetwork.ReadOnly || _paintIds==null)return;
+            using var batch=SaveData.ModDataManager.BeginSceneEdit();
             foreach(var id in _paintIds)
             {
                 var p=SceneBuilderManager.FindPlacedInternal(id);
                 if(p==null)continue;
-                SceneFinish.Paint(p,PartKey,_textures,source,tint);
-                SceneBuilderManager.PersistPlaced(p);
-                SceneFinish.Schedule(p);
+                SceneFinish.PaintPlaced(p,PartKey,_textures,source,tint);
             }
+            _paintIds=null;
             _menu.Close();
         }
         private static void FinishPanel()

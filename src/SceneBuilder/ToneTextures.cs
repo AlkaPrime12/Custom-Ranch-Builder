@@ -16,7 +16,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             internal Texture Source;
             internal Texture2D Result;
             internal readonly Dictionary<Slot,(MeshRenderer renderer,string[] names)> Users=new();
-            internal int Width,Height;
+            internal int Width,Height,Failures;
         }
         static readonly Dictionary<Key,Sheet> sheets=new();
         static readonly Dictionary<Slot,Sheet> owners=new();
@@ -54,6 +54,7 @@ namespace SlimeCorralSpawn.SceneBuilder
                 sheets.Add(key,sheet);
                 work.Enqueue(sheet);cleanup.Enqueue(sheet);
             }
+            if(sheet.Failures>=3)return false;
             visible.TryGetValue(slot,out var current);
             if(owners.TryGetValue(slot,out var old) && old!=current && old!=sheet)old.Users.Remove(slot);
             owners[slot]=sheet;
@@ -85,6 +86,11 @@ namespace SlimeCorralSpawn.SceneBuilder
                 sheet.Result=null;sheet.Source=null;
             }
         }
+        static void Retry(Sheet sheet,Exception e){
+            if(!Alive(sheet))return;
+            if(++sheet.Failures<3)work.Enqueue(sheet);
+            else ModEntry.LogErrorOnce("Tone.Texture",e);
+        }
         internal static void Tick(){
             Clean();
             for(int i=0;i<24 && apply.TryDequeue(out var job);i++){
@@ -100,21 +106,24 @@ namespace SlimeCorralSpawn.SceneBuilder
             if(conversion!=null){
                 if(!conversion.IsCompleted)return;
                 var s=active;var task=conversion;conversion=null;active=null;
-                if(task.IsFaulted){ModEntry.LogErrorOnce("Tone.Convert",task.Exception);return;}
+                if(task.IsFaulted){Retry(s,task.Exception);return;}
                 if(!Alive(s)||!s.Source)return;
                 s.Result=new Texture2D(s.Width,s.Height,TextureFormat.RGBA32,!s.Key.Draft){
                     wrapMode=s.Source.wrapMode,filterMode=FilterMode.Bilinear,hideFlags=HideFlags.HideAndDontSave};
                 s.Result.SetPixels32(task.Result);s.Result.Apply(!s.Key.Draft,true);
                 foreach(var slot in s.Users.Keys)apply.Enqueue((s,slot));
             }
-            while(work.TryDequeue(out var sheet)){
+            for(int j=0;j<32 && work.TryDequeue(out var sheet);j++){
                 if(!Alive(sheet)||!sheet.Source)continue;
                 var k=sheet.Key;
                 if(!k.Draft || !samples.TryGetValue(k.Id,out var sample)){
-                    var copy=SceneModelStore.CaptureTextureBlit(sheet.Source,false,true,k.Draft?192:1024);
-                    if(!copy){ModEntry.LogErrorOnce("Tone.Read",new InvalidOperationException("Albedo unavailable"));return;}
-                    try{sample=((Color32[])copy.GetPixels32(),copy.width,copy.height);}
-                    finally{Object.Destroy(copy);}
+                    Texture2D copy=null;
+                    try{
+                        copy=SceneModelStore.CaptureTextureBlit(sheet.Source,false,true,k.Draft?192:1024);
+                        if(!copy)throw new InvalidOperationException("Albedo unavailable");
+                        sample=((Color32[])copy.GetPixels32(),copy.width,copy.height);
+                    }catch(Exception e){Retry(sheet,e);return;}
+                    finally{if(copy)Object.Destroy(copy);}
                     if(k.Draft && samples.Count<80)samples[k.Id]=sample;
                 }
                 sheet.Width=sample.w;sheet.Height=sample.h;

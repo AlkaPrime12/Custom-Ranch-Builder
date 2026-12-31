@@ -925,8 +925,11 @@ namespace SlimeCorralSpawn.SceneBuilder
             return true;
         }
 
+        private static int lastDuplicateFrame=-1;
         internal static void DuplicateNow()
         {
+            if(lastDuplicateFrame==Time.frameCount)return;
+            lastDuplicateFrame=Time.frameCount;
             // Multiselección gana: copias in-place, selección pasa a las copias, modo Mover.
             if (SceneSelection.HasAny)
             {
