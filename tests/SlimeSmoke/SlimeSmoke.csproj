@@ -5,6 +5,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../ModProject/SlimeCorralSpawn/CustomSlimes/SlimeDesign.cs" Link="SlimeDesign.cs" />
+    <Compile Include="../../src/CustomSlimes/SlimeDesign.cs" Link="SlimeDesign.cs" />
   </ItemGroup>
 </Project>

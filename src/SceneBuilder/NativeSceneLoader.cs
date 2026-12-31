@@ -44,10 +44,17 @@ namespace SlimeCorralSpawn.SceneBuilder
         private static readonly Queue<Batch> Queue = new();
         private static readonly Dictionary<string, float> Retry = new();
         private static readonly List<AsyncOperationHandle> Dependencies = new();
+        private static readonly HashSet<IntPtr> retainedOperations=new();
+        private static float grassRetryAt;
         private static Batch _current;
 
         internal static void Initialize()
         {
+            if (typeof(NativeSceneIndex).Assembly.GetManifestResourceInfo("CRB.NativeScenes") == null)
+            {
+                ModEntry.LogInfo("[NativeScenes] Using live scene discovery.");
+                return;
+            }
             string catalog = Path.Combine(MelonLoader.Utils.MelonEnvironment.UnityGameDataDirectory,
                 "StreamingAssets", "aa", "catalog.bin");
             _index = Task.Run(() => NativeSceneIndex.Read(catalog));
@@ -126,8 +133,10 @@ namespace SlimeCorralSpawn.SceneBuilder
 
         internal static void RequestGrassPass()
         {
+            if(Time.realtimeSinceStartup<grassRetryAt)return;
             var source = Index?.Find("zoneFields_Area1", "areaFieldsHill01");
             if (source == null) return;
+            grassRetryAt=Time.realtimeSinceStartup+60f;
             if (Batches.TryGetValue(source.Guid, out var existing))
             {
                 existing.PreviewOnly = false;
@@ -429,8 +438,11 @@ namespace SlimeCorralSpawn.SceneBuilder
                 {
                     var dependency = deps[i];
                     if (!dependency.IsValid()) return false;
+                    var op=dependency.InternalOp.Pointer;
+                    if(retainedOperations.Contains(op))continue;
                     Addressables.ResourceManager.Acquire(dependency);
                     Dependencies.Add(dependency);
+                    retainedOperations.Add(op);
                 }
                 return deps.Count > 0;
             }
@@ -574,6 +586,8 @@ namespace SlimeCorralSpawn.SceneBuilder
                 catch (Exception ex) { ModEntry.LogErrorOnce("NativeScenes.Release", ex); }
             }
             Dependencies.Clear();
+            retainedOperations.Clear();
+            grassRetryAt=0;
         }
     }
 }

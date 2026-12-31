@@ -36,7 +36,7 @@ namespace SlimeCorralSpawn.CustomSlimes
         internal static int[] Atlas(string zone,List<Footprint> pieces,float width,float height,Climate sky,bool overlay,
             Task<(string hash,int[] rgb)> preload){
             var stamp=new System.Text.StringBuilder();
-            stamp.Append(FormattableString.Invariant($"14|{width:R}|{height:R}|{sky}|{overlay}"));
+            stamp.Append(FormattableString.Invariant($"15|{width:R}|{height:R}|{sky}|{overlay}"));
             var seen=new HashSet<string>();
             foreach(var p in pieces){
                 if(p.Source!=null){
@@ -98,13 +98,13 @@ namespace SlimeCorralSpawn.CustomSlimes
             return Mathf.Ceil((extent+8)/8)*16;
         }
         static void ClearPreparation(){
+            attachmentsPending=false;
             session.Cancel();session.Dispose();session=new();
             preparing=null;uploads.Clear();pendingZone=null;pendingPieces=null;
             prepared.Clear();pendingZones.Clear();requestedRevision=-1;
             ChartStartup.Reset();
         }
-        internal static bool Prepared=>requestedRevision==revision && preparing==null && uploads.Count==0 && pendingZones.Count==0;
-        internal static int PreparationProgress=>HashCode.Combine(revision,pendingZones.Count,ready.Count,preparing?.Remaining,uploads.Count);
+        internal static bool Prepared=>!attachmentsPending && requestedRevision==revision && preparing==null && uploads.Count==0 && pendingZones.Count==0;
         internal static void WorldChanged(AreaZoneSaveEntry next){
             if(next!=null&&HasChart(next))return;
             requestedRevision=-1;prepareAt=0;
@@ -124,8 +124,20 @@ namespace SlimeCorralSpawn.CustomSlimes
         internal static void Dirty(){
             revision++;ready.Clear();areas=null;localTiles.Clear();prepareAt=0;
         }
+        static bool attachmentsPending;
+        static float lastAttachment;
+        internal static void ModelAttached(){
+            attachmentsPending=true;
+            lastAttachment=Time.unscaledTime;
+        }
         // Driven by restoration, attachment and editing. Never walk residents from the frame loop.
         internal static void PrepareCharts(float now){
+            // Model attachments arrive in bursts. Capture one stable snapshot per burst.
+            if(attachmentsPending){
+                if(now-lastAttachment<(ChartStartup.Active?.08f:.45f))return;
+                attachmentsPending=false;
+                Dirty();
+            }
             if(Prepared)return;
             if(!ModDataManager.IsSlotResolved || !Plots.PlotData.Registered || RanchNetwork.AwaitingInitialState ||
                 changed||expansionMap!=null||Time.timeScale==0&&!ChartStartup.Active||
@@ -160,7 +172,8 @@ namespace SlimeCorralSpawn.CustomSlimes
                 return;
             }
             float dt=Time.unscaledDeltaTime;
-            int divisor=ChartStartup.Active ? (dt<.016f?225:dt<.023f?310:dt<.034f?490:900) : dt<.018f?580:950;
+            int divisor=ChartStartup.Active ? (dt<.016f?225:dt<.023f?310:dt<.034f?490:900) :
+                dt>.024f || SceneBuilder.SceneBuilderManager.PendingSpawns>0 ? 2700 : dt<.016f?900:1600;
             if(!preparing.FinishSlice(divisor))return;
             preparing=null;
             var done=pendingZone;var parts=pendingPieces;

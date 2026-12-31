@@ -387,50 +387,60 @@ namespace SlimeCorralSpawn.SaveData
             Save();
         }
 
-        public static void SyncPlot(Plots.PlotData plot)
+        private static bool SamePlot(PlotSaveEntry stored, Plots.PlotData plot)
         {
-            CustomSlimes.WorldMapLayer.PlotsChanged();
-            if(IsGuest||Starlight.Networking.Multiplayer.IsClient)return;
-            RanchNetwork.Changed();
-            EnsureSlotLoaded();
+            static bool Same(float[] saved, Vector3 value) => saved is {Length:3} &&
+                saved[0]==value.x && saved[1]==value.y && saved[2]==value.z;
+            var q=plot.Rotation;
+            if(!Same(stored.Position,plot.Position) || !Same(stored.Scale,plot.Scale) ||
+                stored.Rotation is not {Length:4} r || r[0]!=q.x || r[1]!=q.y || r[2]!=q.z || r[3]!=q.w ||
+                stored.PlotName!=plot.PlotName || stored.PlotType!=plot.PlotType.ToString() ||
+                stored.PlotSize!=plot.PlotSize.ToString() || stored.PlotIndex!=plot.PlotIndex ||
+                stored.UpgradeLevel!=plot.UpgradeLevel || stored.IsEditable!=plot.IsEditable ||
+                stored.FeederSpeed!=plot.FeederSpeed || stored.GardenCropId!=plot.GardenCropId ||
+                stored.PurchasedUpgrades?.Count!=plot.PurchasedUpgrades.Count ||
+                stored.SiloContent?.Count!=(plot.SiloContent?.Count??0))return false;
+            for(int i=0;i<stored.PurchasedUpgrades.Count;i++)
+                if(stored.PurchasedUpgrades[i]!=plot.PurchasedUpgrades[i])return false;
+            for(int i=0;i<stored.SiloContent.Count;i++)
+            {
+                var a=stored.SiloContent[i];
+                var b=plot.SiloContent[i];
+                if(a==null || b==null || a.Id!=b.Id || a.Count!=b.Count || a.Role!=b.Role ||
+                    a.StorageIdx!=b.StorageIdx || a.Slot!=b.Slot)return false;
+            }
+            return true;
+        }
 
-            var existing = currentData.Plots.Find(p => p.UniqueId == plot.UniqueId);
-            if (existing != null)
+        public static void SyncPlot(Plots.PlotData plot) => SyncChangedPlot(plot);
+
+        internal static bool SyncChangedPlot(Plots.PlotData plot)
+        {
+            if(IsGuest||Starlight.Networking.Multiplayer.IsClient)return false;
+            EnsureSlotLoaded();
+            var stored=currentData.Plots.Find(p=>p.UniqueId==plot.UniqueId);
+            if(stored!=null && SamePlot(stored,plot))return false;
+            if(stored==null)
             {
-                existing.PlotName = plot.PlotName;
-                existing.Position = new float[] { plot.Position.x, plot.Position.y, plot.Position.z };
-                existing.Rotation = new float[] { plot.Rotation.x, plot.Rotation.y, plot.Rotation.z, plot.Rotation.w };
-                existing.Scale = new float[] { plot.Scale.x, plot.Scale.y, plot.Scale.z };
-                existing.PlotType = plot.PlotType.ToString();
-                existing.PlotSize = plot.PlotSize.ToString();
-                existing.PlotIndex = plot.PlotIndex;
-                existing.UpgradeLevel = plot.UpgradeLevel;
-                existing.IsEditable = plot.IsEditable;
-                existing.PurchasedUpgrades = new List<string>(plot.PurchasedUpgrades);
-                existing.GardenCropId = plot.GardenCropId;
-                existing.FeederSpeed = plot.FeederSpeed;
-                existing.SiloContent = ToSiloEntries(plot.SiloContent);
+                stored=new PlotSaveEntry{UniqueId=plot.UniqueId};
+                currentData.Plots.Add(stored);
             }
-            else
-            {
-                currentData.Plots.Add(new PlotSaveEntry
-                {
-                    UniqueId = plot.UniqueId,
-                    PlotName = plot.PlotName,
-                    Position = new float[] { plot.Position.x, plot.Position.y, plot.Position.z },
-                    Rotation = new float[] { plot.Rotation.x, plot.Rotation.y, plot.Rotation.z, plot.Rotation.w },
-                    Scale = new float[] { plot.Scale.x, plot.Scale.y, plot.Scale.z },
-                    PlotType = plot.PlotType.ToString(),
-                    PlotSize = plot.PlotSize.ToString(),
-                    PlotIndex = plot.PlotIndex,
-                    UpgradeLevel = plot.UpgradeLevel,
-                    IsEditable = plot.IsEditable,
-                    PurchasedUpgrades = new List<string>(plot.PurchasedUpgrades),
-                    GardenCropId = plot.GardenCropId,
-                    FeederSpeed = plot.FeederSpeed,
-                    SiloContent = ToSiloEntries(plot.SiloContent)
-                });
-            }
+            stored.PlotName=plot.PlotName;
+            stored.Position=new[]{plot.Position.x,plot.Position.y,plot.Position.z};
+            stored.Rotation=new[]{plot.Rotation.x,plot.Rotation.y,plot.Rotation.z,plot.Rotation.w};
+            stored.Scale=new[]{plot.Scale.x,plot.Scale.y,plot.Scale.z};
+            stored.PlotType=plot.PlotType.ToString();
+            stored.PlotSize=plot.PlotSize.ToString();
+            stored.PlotIndex=plot.PlotIndex;
+            stored.UpgradeLevel=plot.UpgradeLevel;
+            stored.IsEditable=plot.IsEditable;
+            stored.PurchasedUpgrades=new List<string>(plot.PurchasedUpgrades);
+            stored.GardenCropId=plot.GardenCropId;
+            stored.FeederSpeed=plot.FeederSpeed;
+            stored.SiloContent=ToSiloEntries(plot.SiloContent);
+            CustomSlimes.WorldMapLayer.PlotsChanged();
+            RanchNetwork.Changed();
+            return true;
         }
 
         private static List<SiloSlotEntry> ToSiloEntries(List<Plots.PlotData.SiloSlotData> src)

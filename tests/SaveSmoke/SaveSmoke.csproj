@@ -6,6 +6,6 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="..\..\ModProject\SlimeCorralSpawn\SaveData\SceneSaveSchedule.cs" Link="SceneSaveSchedule.cs" />
+    <Compile Include="../../src/SaveData/SceneSaveSchedule.cs" Link="SceneSaveSchedule.cs" />
   </ItemGroup>
 </Project>

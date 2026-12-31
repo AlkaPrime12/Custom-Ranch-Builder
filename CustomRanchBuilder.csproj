@@ -13,6 +13,7 @@
     <!-- Keep build output inside this repository. Deployment is opt-in. -->
     <OutputPath>bin\Starlight\</OutputPath>
     <OutputPath Condition="'$(WorldsOnly)' == 'true'">bin\WorldsOnly\</OutputPath>
+    <IntermediateOutputPath Condition="Exists('$(NativeSceneIndexPath)')">obj\$(Configuration)\Indexed\</IntermediateOutputPath>
     <DefineConstants Condition="'$(WorldsOnly)' == 'true'">$(DefineConstants);WORLDS_ONLY</DefineConstants>
     <DefaultItemExcludes>$(DefaultItemExcludes);tests\**</DefaultItemExcludes>
     <GameDir Condition="'$(GameDir)' == ''">$(SLIME_RANCHER_2_DIR)</GameDir>
@@ -51,6 +52,7 @@
     <EmbeddedResource Remove="Catalog\Expansions\**" />
     <EmbeddedResource Include="Catalog\Menu.tsv" LogicalName="CRB.Menu" />
     <EmbeddedResource Include="Catalog\Log.csv" LogicalName="CRB.LogTranslations" />
+    <EmbeddedResource Include="$(NativeSceneIndexPath)" LogicalName="CRB.NativeScenes" Condition="Exists('$(NativeSceneIndexPath)')" />
     <None Remove="Catalog\Expansions\**" />
   </ItemGroup>
   <Target Name="CheckGameReferences" BeforeTargets="ResolveReferences">

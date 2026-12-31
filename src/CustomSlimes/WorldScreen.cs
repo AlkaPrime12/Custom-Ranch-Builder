@@ -20,9 +20,13 @@ namespace SlimeCorralSpawn.CustomSlimes
         private static int _environmentTab;
         private static string _worldName="",studioName="",studioDescription="";
         private static void NewStudio(){
-            Text(T("Estudio de creación","Creation studio"),0,246,1030,64,31,true);
+            Box(0,207,1084,228,UIColor.AccentAlternate,24);
+#if !WORLDS_ONLY
+            LaterArt(_panel,0,-420,207,151,151);
+#endif
+            Text(T("Estudio de creación","Creation studio"),94,257,817,59,29,true);
             Text(T("Empezá con un piso de 24 x 24. Cada estudio guarda sus propias construcciones, su clima y sus misiones.",
-                "Start with a 24 x 24 floor. Each studio saves its own buildings, weather and missions."),0,130,1030,115,22,true);
+                "Start with a 24 x 24 floor. Each studio saves its own buildings, weather and missions."),94,168,817,89,21,true);
             var nameInput=Field(T("Nombre","Name"),studioName,22,65,64,v=>studioName=v);
             var descriptionInput=Field(T("Descripción","Description"),studioDescription,-89,119,1000,v=>studioDescription=v);
             Button("Aa",-300,22,76,57,()=>Keys(nameInput),true);
@@ -55,6 +59,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             if(WorldPortals.Ready&&!guest)Button(T("Quitar portal","Remove portal"),inside?361:0,-394,inside?356:295,55,()=>{OceanWorlds.RemovePortal();Render(Page.Worlds);},true);
             if(!inside)Button(T("Misiones","Missions"),-210,295,303,62,OpenJournal,true);
             if(!inside && !guest)Button(T("+ Nuevo mundo","+ New world"),159,295,263,62,()=>Render(Page.NewStudio));
+            else if(!inside)Text(T("Solo anfitrión","Host only"),159,295,257,60,20,false,UIColor.TextCategory);
             _status=inside?Text("",-194,-394,699,55,19,true):
                 Text(MissionPacks.Status??"",-340,-394,385,58,16,true);
             Button(T("Volver al rancho","Return to ranch"),428,295,241,62,()=>OceanWorlds.Go(null),true);
@@ -77,8 +82,10 @@ namespace SlimeCorralSpawn.CustomSlimes
                 if(size==0)size=100;
                 if(_environmentTab>=3)
                 {
-                    Text(T("Tamaño %","Size %"),-346,-75,345,48,23);
-                    SliderAt("Diameter",250,-78,525,25,300,Math.Clamp(size,25,300),v=>size=(int)v);
+                    size=Math.Clamp(size,25,300);
+                    Text(T("Tamaño %","Size %"),-408,-75,232,48,21,true);
+                    var diameter=Text(size.ToString(),-212,-75,109,48,23);
+                    SliderAt("Diameter",250,-78,525,25,300,size,v=>{size=(int)v;diameter.text=size.ToString();});
                 }
                 void SaveColor(int value)
                 {
@@ -98,12 +105,13 @@ namespace SlimeCorralSpawn.CustomSlimes
                 var preview=Box(-346,77,390,251,UIColor.AccentAlternate,24);
                 preview.color=SlimeLibrary.ColorOf(rgb);
                 var hex=_environmentTab>=3?null:Text("#"+rgb.ToString("X6"),-346,-88,390,50,26);
+                var channels=new UnityEngine.UI.Slider[3];
                 for(int i=0;i<3;i++)
                 {
                     int shift=16-8*i;
                     int y=168-88*i;
                     Text("RGB"[i].ToString(),-48,y,60,44,26);
-                    SliderAt("Sky"+i,260,y,523,0,255,(rgb>>shift)&255,v=>{
+                    channels[i]=SliderAt("Sky"+i,260,y,523,0,255,(rgb>>shift)&255,v=>{
                         rgb=(rgb & ~(255<<shift))|((int)v<<shift);
                         preview.color=SlimeLibrary.ColorOf(rgb);
                         if(hex!=null)hex.text="#"+rgb.ToString("X6");
@@ -112,6 +120,14 @@ namespace SlimeCorralSpawn.CustomSlimes
                 if(guest){Text(T("El anfitrión ajusta el entorno","The host sets the environment"),0,-166,980,65,23);return;}
                 Button(T("Restablecer","Reset"),-280,-166,520,65,()=>SaveColor(0),true);
                 Button(T("Aplicar color","Apply color"),280,-166,520,65,()=>SaveColor(Math.Max(rgb,1)));
+                int[] palette={0xffb388,0xffdd89,0x86e2c3,0x78cfff,0x087ea5,0xa196ef,0x354875,0xffffff};
+                for(int i=0;i<palette.Length;i++){
+                    int value=palette[i],x=-469+134*i;
+                    Button("",x,-227,124,43,()=>{
+                        for(int j=0;j<3;j++)channels[j].value=(value>>(16-j*8))&255;
+                    },true);
+                    Box(x,-227,100,23,UIColor.Accent,10).color=SlimeLibrary.ColorOf(value);
+                }
                 return;
             }
             _loadingWorlds=!_worlds.IsCompleted;

@@ -30,7 +30,14 @@ namespace SlimeCorralSpawn.CustomSlimes
         internal static string Name(IdentifiableType type,string fallback){
             if(type==null)return fallback;
             if(SlimeLibrary.Label(type.ReferenceId) is string label)return label;
-            try{return type.localizedName?.GetLocalizedString()??type.name;}catch{return type.name;}
+            try{return Starlight.Utils.NamingEUtil.GetName(type,false)??fallback;}catch{return type.name;}
+        }
+        private static IEnumerable<IdentifiableType> Candidates(){
+            foreach(var item in RanchItems.All())yield return item;
+            foreach(var id in SlimeLibrary.Designs.Keys){
+                yield return SlimeLibrary.Find(id);
+                yield return SpeciesDiet.Product(id);
+            }
         }
         internal static List<Choice> Catalog(){
             var list=new List<Choice>();
@@ -40,7 +47,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             var vac=Groups.Find("VaccableNonLiquids");
             var slimeGroup=Groups.Find("VaccableBaseSlimeGroup");
             var plorts=Groups.Find("PlortGroup");
-            foreach(var t in Resources.FindObjectsOfTypeAll<IdentifiableType>()){
+            foreach(var t in Candidates()){
                 if(t==null || t.IsPlayer || t.prefab==null || string.IsNullOrEmpty(t.ReferenceId))continue;
                 int filter=t.IsPlort || plorts?.IsMember(t)==true?3:
                     slimeGroup?.IsMember(t)==true || t.TryCast<SlimeDefinition>() is {IsLargo:false}?1:
@@ -56,11 +63,21 @@ namespace SlimeCorralSpawn.CustomSlimes
             list.Sort((a,b)=>string.Compare(a.Name,b.Name,StringComparison.CurrentCultureIgnoreCase));
             return list;
         }
+        private static readonly Dictionary<string,RancherDefinition> speakers=new();
+        private static float nextSpeakerScan;
+        internal static void ClearSpeakers(){speakers.Clear();nextSpeakerScan=0;}
+        private static void LoadSpeakers(){
+            if(Time.realtimeSinceStartup<nextSpeakerScan)return;
+            nextSpeakerScan=Time.realtimeSinceStartup+5f;
+            speakers.Clear();
+            foreach(var r in Resources.FindObjectsOfTypeAll<RancherDefinition>())
+                if(r!=null && !string.IsNullOrWhiteSpace(r.GetId()))speakers.TryAdd(r.GetId(),r);
+        }
         internal static List<Choice> Speakers(){
             var list=new List<Choice>();
-            var ids=new HashSet<string>();
-            foreach(var r in Resources.FindObjectsOfTypeAll<RancherDefinition>()){
-                if(r==null || r.GetIcon()==null || string.IsNullOrWhiteSpace(r.GetId()) || !ids.Add(r.GetId()))continue;
+            LoadSpeakers();
+            foreach(var r in speakers.Values){
+                if(r==null || r.GetIcon()==null)continue;
                 string name=r.DebugName;
                 try{name=r.GetDefaultName()?.GetLocalizedString()??name;}catch{}
                 list.Add(new(r.GetId(),name,r.GetIcon(),0));
@@ -68,9 +85,10 @@ namespace SlimeCorralSpawn.CustomSlimes
             return list;
         }
         internal static RancherDefinition Speaker(string key){
-            if(key!=null)foreach(var r in Resources.FindObjectsOfTypeAll<RancherDefinition>())
-                if(r!=null && r.GetId()==key)return r;
-            return null;
+            if(string.IsNullOrEmpty(key))return null;
+            if(speakers.TryGetValue(key,out var r) && r!=null)return r;
+            LoadSpeakers();
+            return speakers.GetValueOrDefault(key);
         }
     }
 }

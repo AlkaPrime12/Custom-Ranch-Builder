@@ -259,19 +259,23 @@ namespace SlimeCorralSpawn.CustomSlimes
             long until=System.Diagnostics.Stopwatch.GetTimestamp()+System.Diagnostics.Stopwatch.Frequency/1000;
             while(pendingArt.TryDequeue(out var task)){
                 var (image,id)=task;
-                if(!image)continue;
+                if(!image){
+                    if(System.Diagnostics.Stopwatch.GetTimestamp()>=until)break;
+                    continue;
+                }
                 image.texture=id==8?Vista():Badge(id);
-                image.color=Color.white;image.enabled=true;
+                image.color=Color.white;image.enabled=image.texture!=null;
                 if(System.Diagnostics.Stopwatch.GetTimestamp()>=until)break;
             }
         }
         private static void LaterArt(RectTransform root,int id,int x,int y,int w,int h){
             var texture=Art[id];
             var image=new TextureUIBlueprintV01{Name="Preview",Position=new(x,y),Size=new(w,h),
-                Texture=texture??Texture2D.whiteTexture,CustomColor=texture==null?Color.clear:Color.white}
+                Texture=texture?texture:Texture2D.whiteTexture,CustomColor=texture?Color.white:Color.clear}
                 .Render(_theme,_font,root).GetComponent<RawImage>();
             image.raycastTarget=false;
-            if(texture==null){image.enabled=false;pendingArt.Enqueue((image,id));}
+            image.enabled=texture!=null;
+            if(!image.enabled){image.color=Color.clear;pendingArt.Enqueue((image,id));}
         }
         private static void ArtAt(RectTransform root,Texture texture,int x,int y,int w,int h)
         {
@@ -283,7 +287,7 @@ namespace SlimeCorralSpawn.CustomSlimes
         private static string SectionName(Tab tab)=>tab switch {
             Tab.Scene=>T("Escena","Scene"), Tab.Plots=>T("Parcelas","Plots"),Tab.Houses=>T("Planos","Prefabs"),
             Tab.Structures=>T("Piezas","Parts"),Tab.FreeBuild=>T("Libre","Free build"),Tab.Music=>T("Música","Music"),
-            Tab.Expansions=>T("Mapas","Maps"),Tab.Config=>T("Ajustes","Settings"),_=>"Slimes"};
+            Tab.Expansions=>T("Expansiones","Expansions"),Tab.Config=>T("Ajustes","Settings"),_=>"Slimes"};
     }
 }
 #endif

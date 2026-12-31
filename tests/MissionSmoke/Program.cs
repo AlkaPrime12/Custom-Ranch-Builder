@@ -44,7 +44,7 @@ using(var table=new StreamReader(asm.GetManifestResourceStream("CRB.Menu"))){
         }
         count++;
     }
-    Check(count>=597);
+    Check(count>=607);
     Console.WriteLine($"PASS {count} menu entries in all 6 language modes");
 }
 current.SetValue(null,Enum.ToObject(current.FieldType,1));
@@ -242,6 +242,32 @@ Check(!(bool)Call(linkedPod,"Available",guest));
 Check((bool)Call(Load("Encounter",new{Item="x",Position=pod.Position}),"Available",guest));
 Console.WriteLine("Linked pods hidden until acceptance, visible after completion, hidden on restart PASS");
 Console.WriteLine("Mission workflow, save data, packet relay, duplicate and distance checks PASS");
+var snapshotRows=Enumerable.Range(0,10000).ToDictionary(i=>"m"+i,i=>"{\"Key\":\"Grass\",\"Index\":"+i+"}");
+var hostSnapshot=Load("RanchPacket",new{Revision=4,Full=true,Rows=snapshotRows});
+var chunks=((Task<string[]>)Call(hostSnapshot,"SplitSnapshot")).GetAwaiter().GetResult();
+Check(chunks.Length>1 && chunks.SequenceEqual((string[])Call(hostSnapshot,"Split",2048)));
+for(int i=0;i<chunks.Length;i++)received=Call(receiver,"Receive",4,i,chunks.Length,chunks[i],2.0,2048);
+var decodedRows=(Dictionary<string,string>)Call(received,"get_Rows");
+Check(decodedRows.Count==snapshotRows.Count && snapshotRows.All(pair=>decodedRows[pair.Key]==pair.Value));
+Console.WriteLine("10,000 model host snapshot, wire format and reassembly PASS");
+var livePlot=Activator.CreateInstance(Get("PlotData"));
+var savedPlot=Load("PlotSaveEntry",new{PlotType="Corral",PlotSize="Size05x05",IsEditable=true,
+    Position=new float[3],Scale=new float[3],Rotation=new float[4]});
+bool PlotUnchanged()=>(bool)Call("ModDataManager","SamePlot",savedPlot,livePlot);
+Check(PlotUnchanged());
+Get("PlotData").GetField("GardenCropId").SetValue(livePlot,"Carrot");
+Check(!PlotUnchanged());
+Get("PlotSaveEntry").GetProperty("GardenCropId").SetValue(savedPlot,"Carrot");
+Check(PlotUnchanged());
+var liveSilo=(System.Collections.IList)Get("PlotData").GetField("SiloContent").GetValue(livePlot);
+var slotRecord=Activator.CreateInstance(Get("SiloSlotData"));
+liveSilo.Add(slotRecord);
+Check(!PlotUnchanged());
+((System.Collections.IList)Call(savedPlot,"get_SiloContent")).Add(Activator.CreateInstance(Get("SiloSlotEntry")));
+Check(PlotUnchanged());
+Get("SiloSlotData").GetField("Count").SetValue(slotRecord,9);
+Check(!PlotUnchanged());
+Console.WriteLine("Plot change detection, crop and in-place silo edits PASS");
 var revision=Call(imported,"Publish",next,"Puerto II","Otra persona","Cambios",true);
 var second=Pack(next,"Puerto II",revision,"Cambios");
 var json=JsonSerializer.SerializeToNode(second);
@@ -420,11 +446,21 @@ VerifyLocalTiles(Load("ModSaveData",new{
     Polygons=new[]{new{UniqueId="floor",Verts=new[]{-100,2,2,-103,2,3,-104,2,4}}}
 }),true);
 Console.WriteLine("Unzoned buildings, models and floors without duplicate expansion or world rows PASS");
-for(int mask=0;mask<64;mask++){
-    bool bit(int i)=>(mask&(1<<i))!=0;
-    Check((bool)Call("ChartStartup","Ready",bit(0),bit(1),bit(2),bit(3),bit(4),bit(5))==(mask==37));
+for(int mode=0;mode<=2;mode++){
+    float Reach(bool terrain,float scale,int phase)=>(float)Call("RestorePolicy","Reach",mode,terrain,scale,phase);
+    bool Release(float wait,bool remote,bool nearby,bool chart)=>(bool)Call("RestorePolicy","Release",mode,wait,remote,nearby,chart);
+    Check(Reach(true,1,0)>Reach(false,1,0) && Reach(true,4,0)>Reach(true,1,0));
+    Check(Reach(false,1,0)<Reach(false,1,1) && Reach(false,1,1)<Reach(false,1,2));
+    Check(!Release(0,false,false,true) && Release(0,false,true,true));
+    float deadline=mode switch {0=>3,1=>5,_=>8};
+    Check(Release(0,true,false,false) && Release(deadline,false,false,false) && !Release(deadline-.01f,false,false,false));
+    Check(Reach(false,1,0)==new[]{48f,72f,108f}[mode] && Reach(true,1,0)==Reach(false,1,0)+48);
+    Check(Release(0,false,true,false)==(mode!=2));
 }
-Console.WriteLine("Native loading readiness across 64 save, network, model, plot, building and map states PASS");
+Console.WriteLine("Arrival terrain, progressive distance, late RT snapshot and bounded map wait PASS");
+Check((int)Call("WorldChart","Daylight",0)==0 && (int)Call("WorldChart","Daylight",0xffffff)==0xffffff);
+int jadeLight=(int)Call("WorldChart","Daylight",0x327864);
+Check(Green(jadeLight)>140 && Green(jadeLight)>Blue(jadeLight) && Blue(jadeLight)>Red(jadeLight));
 int snow=Pigment("iceSnowPile01",0xa3a5be);
 Check(Blue(snow)>239 && Green(snow)>220 && Red(snow)>205);
 int ice=Pigment("IceShard01",0xf5c859);

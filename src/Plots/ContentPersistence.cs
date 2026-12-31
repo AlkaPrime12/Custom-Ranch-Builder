@@ -376,7 +376,7 @@ namespace SlimeCorralSpawn.Plots
                 if (_idCache == null || _idCache.Count == 0)
                 {
                     _idCache = new Dictionary<string, Il2CppIdentifiableType>();
-                    var all = Resources.FindObjectsOfTypeAll<Il2CppIdentifiableType>();
+                    var all = RanchItems.All();
                     if (all != null)
                         foreach (var it in all)
                         {

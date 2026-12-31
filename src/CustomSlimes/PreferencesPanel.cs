@@ -61,6 +61,12 @@ namespace SlimeCorralSpawn.CustomSlimes
                 }
                 string Active(bool value)=>Loc.T(value?"on_label":"off_label");
                 Setting(0,T("Tipo de carga","Loading mode"),PerformanceMode.CurrentName,PerformanceMode.Cycle);
+                if(string.IsNullOrEmpty(_notice)){
+                    int mode=(int)PerformanceMode.Current;
+                    _status.text=string.Format(T("Al entrar · Terreno {0} m   /   Objetos {1} m   ·   El resto se carga mientras jugás.",
+                        "On arrival · Terrain {0} m   /   Objects {1} m   ·   The rest loads as you play."),
+                        RestorePolicy.Reach(mode,true,1,0),RestorePolicy.Reach(mode,false,1,0));
+                }
                 Setting(1,T("Costes de construcción","Building costs"),CreativeMode.Enabled?T("Creativo","Creative"):
                     StructureManager.DebugOneNewbuck?"1 NB":T("Normal","Standard"),()=>{
                     if(CreativeMode.Enabled){
@@ -101,6 +107,13 @@ namespace SlimeCorralSpawn.CustomSlimes
             {
                 _notice=ok?T("Listo","Done"):Loc.T("cfg_pack_fail");_confirm=null;Render(Page.Tools);
             }
+            if(GuestSession){
+                Box(0,-67,1068,361,UIColor.AccentAlternate,23);
+                LaterArt(_panel,2,0,18,106,106);
+                Text(HostTools,0,-103,883,91,23);
+                Button(T("Red","Network"),0,-202,381,57,()=>Section(5));
+                return;
+            }
             Button(T("Copia de seguridad","Backup"),-365,121,347,63,()=>Result(ModPackManager.CreateBackup()!=null));
             Button(T("Exportar","Export"),0,121,347,63,()=>Result(ModPackManager.ExportCurrent()!=null));
             Button(T("Abrir carpeta","Open folder"),365,121,347,63,ModPackManager.OpenImportsFolder,true);
@@ -124,7 +137,13 @@ namespace SlimeCorralSpawn.CustomSlimes
                 Button(T("Combinar","Merge"),0,-158,341,59,()=>Import(false),true);
                 Button(T("Reemplazar","Replace"),365,-158,341,59,()=>Import(true),true);
             }
-            else Text(T("Todavía no hay copias guardadas.","No backups yet."),0,-64,989,66,24);
+            else {
+                Box(0,-71,1068,239,UIColor.AccentAlternate,22);
+                LaterArt(_panel,2,-401,-71,129,129);
+                Text(T("Todavía no hay copias guardadas.","No backups yet."),82,-26,732,56,26,true);
+                Text(T("Guardá una copia antes de combinar construcciones o reemplazar lo que ya tenés.",
+                    "Make a backup before merging builds or replacing your current one."),82,-108,732,87,21,true,UIColor.TextCategory);
+            }
             Box(0,-237,1068,2,UIColor.Accent,0);
             Button(_confirm=="clear2"?Loc.T("cfg_clear_yes_all"):_confirm=="clear1"?Loc.T("cfg_clear_yes"):Loc.T("cfg_clear_btn"),
                 -130,-316,763,61,()=>{

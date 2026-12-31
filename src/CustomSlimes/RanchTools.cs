@@ -35,7 +35,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             Tab.Structures => T("Piezas y materiales","Parts and materials"),
             Tab.FreeBuild => T("Pisos y formas","Floors and shapes"),
             Tab.Music => T("Sonido por zona","Zone settings"),
-            Tab.Expansions => T("Mundos y mapas","Worlds and maps"),
+            Tab.Expansions => T("Capturar e instalar","Capture and install"),
             _ => T("Idioma y controles","Language and controls")
         };
 
@@ -69,7 +69,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             _section=0;_notice="";PlotsMenuUI.Binding=null;
             _placedView=false;_confirm=null;_advancedScene=false;
             _tab = tab;
-            ToolTitle = Loc.T(key);
+            ToolTitle = tab==Tab.Expansions?SectionName(tab):Loc.T(key);
             _music = null;
             _offset = _parentOffset = 0;
             if(restoring){
@@ -158,11 +158,12 @@ namespace SlimeCorralSpawn.CustomSlimes
             for(int i=Previews.Count-1;i>=0;i--)
             {
                 var (model,image)=Previews[i];
+                if(!image){Previews.RemoveAt(i);continue;}
                 var tex=_favorites && _page==Page.Tools?SceneThumbnailRenderer.Favorite(model):SceneThumbnailRenderer.Get(model);
                 if(_page==Page.Tools && _tab==Tab.Scene)
                 {
                     foreach(var cell in Cells)
-                        if(cell!=null && cell.Preview==image)
+                        if(cell!=null && cell.Preview==image && cell.Loading!=null)
                         {
                             string state=tex!=null?"":SceneThumbnailRenderer.Unavailable(model)?T("Sin vista","No preview"):"...";
                             if(cell.Loading.text!=state)cell.Loading.text=state;
@@ -171,6 +172,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                 }
                 if(tex==null) continue;
                 image.texture=tex;
+                image.enabled=true;
                 image.color=Color.white;
                 Previews.RemoveAt(i);
             }

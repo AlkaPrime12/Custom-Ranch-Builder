@@ -982,16 +982,26 @@ namespace SlimeCorralSpawn.UI
 
         public static bool HasPendingRestore()
         {
-            return FloorQueue.Count != 0 || DetailQueue.Count != 0;
+            return FloorQueue.Count != 0 || DetailQueue.Count != 0 || auditIndex < audit.Count;
+        }
+
+        private static readonly List<PlacedStructureData> audit = new();
+        private static int auditIndex;
+        internal static void ResumeRestoration()
+        {
+            audit.Clear();
+            auditIndex = 0;
+            _auditAt = 0;
         }
 
         private static readonly Queue<string> FloorQueue = new();
         private static readonly Queue<string> DetailQueue = new();
         private static float _restoreWaitStart = -1f, _auditAt;
+        private static bool IsFloor(PlacedStructureData data) =>
+            data.DefinitionId == "free_floor" || GetById(data.DefinitionId)?.Category == StructureCategory.Floor;
         private static void ScheduleRestore(PlacedStructureData data)
         {
-            var queue = data.DefinitionId == "free_floor" || GetById(data.DefinitionId)?.Category == StructureCategory.Floor
-                ? FloorQueue : DetailQueue;
+            var queue = IsFloor(data) ? FloorQueue : DetailQueue;
             queue.Enqueue(data.UniqueId);
         }
 
@@ -1017,31 +1027,57 @@ namespace SlimeCorralSpawn.UI
         public static void UpdateRetry()
         {
             if(surfaces.Count>0 && !SceneBuilder.NativeSceneLoader.HeavyFrame)PumpSurface();
-            if (_placed.Count == 0 || SceneBuilder.NativeSceneLoader.HeavyFrame) return;
+            if (_placed.Count == 0)
+            {
+                if (HasPendingRestore()) RefreshRestore();
+                return;
+            }
+            if (SceneBuilder.NativeSceneLoader.HeavyFrame) return;
             float now = Time.realtimeSinceStartup;
+            long until = System.Diagnostics.Stopwatch.GetTimestamp() + System.Diagnostics.Stopwatch.Frequency / 1000;
             if (FloorQueue.Count + DetailQueue.Count == 0)
             {
-                if (now < _auditAt) return;
-                _auditAt = now + 2f;
-                foreach (var data in _placed.Values)
-                    if (data.LinkedObject == null) ScheduleRestore(data);
+                if (audit.Count == 0)
+                {
+                    if (now < _auditAt) return;
+                    audit.AddRange(_placed.Values);
+                }
+                // Unity object liveness checks cross the interop boundary. Spread them over frames.
+                int stop = Math.Min(audit.Count, auditIndex + 96);
+                while (auditIndex < stop && System.Diagnostics.Stopwatch.GetTimestamp() < until)
+                {
+                    var data = audit[auditIndex++];
+                    if (data.LinkedObject != null || !_placed.TryGetValue(data.UniqueId, out var current) ||
+                        current != data || !CustomSlimes.OceanWorlds.Allows(data.Position)) continue;
+                    if (!CustomSlimes.ChartStartup.Active || SceneBuilder.PlacedCellStreamer.NearArrival(data.Position,IsFloor(data),data.Scale))
+                        ScheduleRestore(data);
+                }
+                if (auditIndex == audit.Count)
+                {
+                    audit.Clear();
+                    auditIndex = 0;
+                    _auditAt = now + 2f;
+                }
                 if (FloorQueue.Count + DetailQueue.Count == 0) return;
             }
             if (_restoreWaitStart < 0f) _restoreWaitStart = now;
             int budget = RestoreBudget.StructuresPerFrame;
-            long until = System.Diagnostics.Stopwatch.GetTimestamp() + System.Diagnostics.Stopwatch.Frequency / 1000;
-            while (budget-- > 0)
+            int checks = 96;
+            while (budget > 0 && checks-- > 0 && System.Diagnostics.Stopwatch.GetTimestamp() < until)
             {
-                if (!FloorQueue.TryDequeue(out var id))
+                bool floor=FloorQueue.TryDequeue(out var id);
+                if (!floor)
                 {
                     if (SceneBuilder.SceneBuilderManager.PrioritizingFloors ||
                         (now - _restoreWaitStart < 15f && !Placement.PlacementManager.LitTemplateReady) ||
                         !DetailQueue.TryDequeue(out id)) break;
                 }
                 if (!_placed.TryGetValue(id, out var data) || data.LinkedObject != null) continue;
-                if (CustomSlimes.OceanWorlds.Allows(data.Position))
-                    data.LinkedObject = SpawnStructureFromData(data, false);
-                if (System.Diagnostics.Stopwatch.GetTimestamp() >= until) break;
+                if (CustomSlimes.ChartStartup.Active && !SceneBuilder.PlacedCellStreamer.NearArrival(data.Position,floor,data.Scale))
+                    continue; // The regular audit picks up deferred pieces after entry.
+                if (!CustomSlimes.OceanWorlds.Allows(data.Position)) continue;
+                budget--;
+                data.LinkedObject = SpawnStructureFromData(data, false);
             }
         }
 
@@ -1049,7 +1085,7 @@ namespace SlimeCorralSpawn.UI
         {
             FloorQueue.Clear();
             DetailQueue.Clear();
-            _auditAt = 0;
+            ResumeRestoration();
         }
 
         public static void ResetLinksForSceneChange()

@@ -238,7 +238,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                 Water=sky.Water==0?WorldChart.DefaultWater:sky.Water,
                 Clouds=sky.Clouds==0?0xe3f1f8:sky.Clouds
             };
-            waterColor=WorldChart.Blend(sky.Water,sky.Rain<0?0x263855:sky.Rain,Math.Clamp(sky.Strength/100f,0,1)*.42f);
+            waterColor=WorldChart.Blend(sky.Water,sky.Rain<0?0x263855:sky.Rain,Math.Clamp(sky.Strength/100f,0,1)*.22f);
             SetSea(waterColor);
             if(reuse)return;
             draw=Bake(CacheId(zone),shapes,w,h,false,chartSignature);
@@ -510,7 +510,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                 var updated=SafeSky(z);
                 try{RefreshOverlay(z);}catch(Exception e){ModEntry.LogErrorOnce("WorldMap.Refresh",e);}
                 if(updated!=climate){climate=updated;SetSea(WorldChart.Blend(updated.Water==0?WorldChart.DefaultWater:updated.Water,
-                    updated.Rain<0?0x263855:updated.Rain,Math.Clamp(updated.Strength/100f,0,1)*.42f));}
+                    updated.Rain<0?0x263855:updated.Rain,Math.Clamp(updated.Strength/100f,0,1)*.22f));}
             }
             try{UpdateOverlay();}catch(Exception e){ModEntry.LogErrorOnce("WorldMap.UpdatePins",e);}
             if(title!=null&&title.text!=z.Name)title.text=z.Name;

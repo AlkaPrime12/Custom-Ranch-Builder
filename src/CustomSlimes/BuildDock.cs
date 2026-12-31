@@ -25,6 +25,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             var image=new TextureUIBlueprintV01{Name="Object preview",Position=new(x,y),Size=new(size,size),
                 Texture=Texture2D.whiteTexture,CustomColor=Color.clear}.Render(_theme,_font,parent).GetComponent<RawImage>();
             image.raycastTarget=false;
+            image.enabled=false;
             DockImages.Add((image,fetch));
         }
         private static void TickDockImages()
@@ -34,9 +35,10 @@ namespace SlimeCorralSpawn.CustomSlimes
             for(int i=DockImages.Count-1;i>=0;i--)
             {
                 var (image,get)=DockImages[i];
+                if(!image){DockImages.RemoveAt(i);continue;}
                 var tex=get();
                 if(tex==null)continue;
-                image.texture=tex;image.color=Color.white;DockImages.RemoveAt(i);
+                image.texture=tex;image.color=Color.white;image.enabled=true;DockImages.RemoveAt(i);
             }
             SceneThumbnailRenderer.Tick();
         }
@@ -87,6 +89,13 @@ namespace SlimeCorralSpawn.CustomSlimes
             if(_placedView)
             {
                 var owned=ModDataManager.GetAllPlots();
+                if(owned.Count==0){
+                    EmptyDock(1,T("Mis parcelas","My plots"),guest?_status.text:
+                        T("Comprá una parcela y colocala en el rancho para moverla o mejorarla desde acá.",
+                        "Buy a plot and place it on the ranch to move or upgrade it here."));
+                    if(!guest)Button(T("Comprar","Buy"),0,-249,338,57,()=>ChangeDock(false));
+                    return;
+                }
                 Pager(owned.Count,5,-402);
                 for(int i=0;i<5 && _offset*5+i<owned.Count;i++)
                 {
@@ -132,11 +141,24 @@ namespace SlimeCorralSpawn.CustomSlimes
                 if(guest)Text(cost+" NB",127,y,219,51,20);else Button(cost+" NB",127,y,219,51,()=>Buy(cost,()=>PlotsMenuUI.PurchasePlot(plot,size)),i!=0);
             }
         }
+        private static void EmptyDock(int art,string title,string hint)
+        {
+            _offset=0;
+            Box(0,26,475,444,UIColor.AccentAlternate,24);
+            LaterArt(_panel,art,0,144,124,124);
+            Text(title,0,34,419,56,24);
+            Text(hint,0,-80,388,138,19,false,UIColor.TextCategory);
+        }
         private static void PrefabDock()
         {
             Button(T("+ Capturar plano","+ Capture build"),-56,366,364,59,()=>Leave(PrefabTool.StartSelection));
             Button(T("Guía","Tips"),190,366,96,59,()=>{PrefabTool.HintsHidden=!PrefabTool.HintsHidden;Render(Page.Tools);},PrefabTool.HintsHidden);
             var items=PrefabManager.List();
+            if(items.Count==0){
+                EmptyDock(2,T("Planos","Prefabs"),T("Capturá una construcción y guardala con un nombre para volver a colocarla.",
+                    "Capture a build and give it a name to place another copy later."));
+                return;
+            }
             Pager(items.Count,6,-402);
             for(int i=0;i<6 && _offset*6+i<items.Count;i++)
             {

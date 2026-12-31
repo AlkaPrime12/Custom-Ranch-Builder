@@ -14,8 +14,8 @@ namespace SlimeCorralSpawn.CustomSlimes
         static SceneLoader.LoadStep beforeRemoval;
         static Il2CppSystem.Action poll;
         static bool waiting,finished,gameplayLoad;
-        static int lastFrame,lastProgress;
-        static float started,progressAt,chartWait;
+        static int lastFrame;
+        static float started,holdStarted;
         internal static bool Active {get;private set;}
         internal static void Install(HarmonyLib.Harmony harmony){
             beforeRemoval=(Action<Il2CppSystem.Action<SceneLoadErrorData>>)BeforeRemoval;
@@ -40,7 +40,12 @@ namespace SlimeCorralSpawn.CustomSlimes
             Stop();finished=false;
         }
         internal static void Stop(){
+            bool resume=Active;
             waiting=Active=false;finished=true;
+            if(resume){
+                PlacedCellStreamer.ResumeRestoration();
+                UI.StructureManager.ResumeRestoration();
+            }
         }
         static bool Eligible(SceneLoader loader)=>!ModEntry.Quitting && loader!=null &&
             loader.IsSceneLoadInProgress && !loader.HasAnyLoadErrors &&
@@ -55,7 +60,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             if(!Active && (ModDataManager.IsSlotResolved || Starlight.Networking.Multiplayer.IsClient ||
                 ModDataManager.PeekCurrentSlot()!=null)){
                 Active=true;
-                started=Time.realtimeSinceStartup;chartWait=-1;
+                started=Time.realtimeSinceStartup;
                 ModEntry.LogInfo("[WorldMap] Native loading · "+PerformanceMode.Current);
             }
         }
@@ -63,13 +68,11 @@ namespace SlimeCorralSpawn.CustomSlimes
             try{
                 Tick();
                 if(!Active || waiting)return;
-                waiting=true;lastFrame=-1;lastProgress=-1;
-                progressAt=Time.realtimeSinceStartup;
+                waiting=true;lastFrame=-1;
+                holdStarted=Time.realtimeSinceStartup;
                 Poll();
             }catch(Exception e){Stop();ModEntry.LogErrorOnce("Chart.BeforeRemoval",e);}
         }
-        internal static bool Ready(bool registered,bool networkPending,bool models,bool plotsPending,bool buildingsPending,bool chart)
-            =>registered && !networkPending && models && !plotsPending && !buildingsPending && chart;
         static void Poll(){
             try{
                 if(!waiting)return;
@@ -79,19 +82,13 @@ namespace SlimeCorralSpawn.CustomSlimes
                 int pending=SceneBuilderManager.PendingSpawns;
                 bool network=RanchNetwork.AwaitingInitialState;
                 bool restored=SceneBuilderManager.StartupReady;
-                if(network || !restored)chartWait=-1;
-                else if(chartWait<0 && !WorldMapLayer.Prepared)chartWait=now;
-                if(Ready(Plots.PlotData.Registered,network,restored,Plots.PlotData.HasPendingRestore(),
-                    UI.StructureManager.HasPendingRestore(),WorldMapLayer.Prepared)){
-                    ModEntry.LogInfo($"[WorldMap] Native loading complete · {now-started:0.0} s · after models {(chartWait<0?0:now-chartWait):0.00} s");
-                    Stop();return;
-                }
-                int progress=HashCode.Combine(network,restored,pending,PlacedSceneRenderBudget.ResidentCount,WorldMapLayer.PreparationProgress);
-                if(lastProgress!=progress){lastProgress=progress;progressAt=now;}
-                // A sync scene flush cannot pump another frame. Never deadlock it
-                // or keep a client waiting for a host that hasn't joined yet.
-                if(lastFrame==Time.frameCount || now-progressAt>(network?8f:22f) || now-started>150f){
-                    ModEntry.LogInfo($"[WorldMap] Native queue released · pending {pending}, sync {network}, restored {restored}, chart {WorldMapLayer.Prepared}");
+                bool plots=Plots.PlotData.HasPendingRestore();
+                bool structures=UI.StructureManager.HasPendingRestore();
+                bool local=Plots.PlotData.Registered && restored && !plots && !structures;
+                float held=now-holdStarted;
+                // RT may deliver its first snapshot only after gameplay starts.
+                if(lastFrame==Time.frameCount || RestorePolicy.Release((int)PerformanceMode.Current,held,network,local,WorldMapLayer.Prepared)){
+                    ModEntry.LogInfo($"[WorldMap] Native loading {now-started:0.00}s · CRB wait {held:0.00}s · pending {pending}, sync {network}, nearby {restored}, plots pending {plots}, structures pending {structures}, chart {WorldMapLayer.Prepared}");
                     Stop();return;
                 }
                 lastFrame=Time.frameCount;

@@ -437,7 +437,8 @@ namespace SlimeCorralSpawn.SceneBuilder
         private static float _lastPlayerPosTime;
         private static bool _prevFrontLoad;
         private static bool _timed;
-        internal static bool StartupReady=>_placed.Count==0 || (_timed && PendingSpawns==0 && _walkMissing==0);
+        internal static bool StartupReady=>_placed.Count==0 || (_timed && PendingSpawns==0 && _walkMissing==0 &&
+            !_deferredProps && !float.IsNegativeInfinity(_lastRebuild));
         private static bool _walkTimed;
         private static int _savedTimeSlice;
         private static float _placementQuietUntil;
@@ -454,6 +455,8 @@ namespace SlimeCorralSpawn.SceneBuilder
         private static float _idleUntil;
         private static readonly System.Collections.Generic.HashSet<string> _ownedChecked = new System.Collections.Generic.HashSet<string>();
         private static readonly HashSet<string> _terrainIndexChecked = new();
+        private static readonly Dictionary<(string zone,string key,string native),float> retryAt=new();
+        private static readonly HashSet<string> availableSources=new();
 
         /// <summary>Cuántos modelos COLOCADOS por el jugador faltan spawnear. El auto-guardado de zona lo consulta
         /// para NO robarle tiempo: primero aparece todo lo que colocaste, después se hornea el resto de la zona.</summary>
@@ -490,10 +493,13 @@ namespace SlimeCorralSpawn.SceneBuilder
             if (ConsumableCatalog.IsConsumableZone(p.Zone)) return false;
             var source = NativeSceneLoader.Index?.Find(p.Zone, p.Key, p.NativeId);
             if (source == null || source.Prefab) return false;
+            if (availableSources.Contains(source.Id)) return false;
             if (!Waiting.TryGetValue(source.Id, out var pieces))
             {
-                if (!NativeSceneLoader.TrySource(p.Zone, p.Key, source.Id, out var template,streamed:true) || template != null)
+                if (!NativeSceneLoader.TrySource(p.Zone, p.Key, source.Id, out var template,streamed:true) || template != null){
+                    availableSources.Add(source.Id);
                     return false;
+                }
                 Waiting[source.Id] = pieces = new List<PlacedSceneModel>();
             }
             pieces.Add(p);
@@ -541,9 +547,9 @@ namespace SlimeCorralSpawn.SceneBuilder
             float now = Time.realtimeSinceStartup;
             bool settled = _timed && _walkMissing == 0 && PendingSpawns == 0 &&
                 (_placed.Count == PlacedSceneRenderBudget.ResidentCount || now<_idleUntil) && !float.IsNegativeInfinity(_lastRebuild);
-            if (!settled && (now >= _checkWalkAt || float.IsNegativeInfinity(_lastRebuild)))
+            if (!settled && !_scanning && (now >= _checkWalkAt || float.IsNegativeInfinity(_lastRebuild)))
             {
-                _walkMissing = CountMissingWalkables();
+                _walkMissing = HasMissingWalkables() ? 1 : 0;
                 _checkWalkAt = now + (_walkMissing > 0 ? .2f : 1.5f);
             }
             int walkMissing = _walkMissing;
@@ -551,7 +557,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             if (walkMissing == 0) _floorPhase = -1f;
             else if (_floorPhase < 0f) _floorPhase = now;
             bool floorsUrgent = PrioritizingFloors;
-            if (_deferredProps && !floorsUrgent && !_scanning) RequestSpawnRebuild();
+            if (_deferredProps && !floorsUrgent && !_scanning && _workCursor>=_workList.Count) RequestSpawnRebuild();
             try { if(!CustomSlimes.ChartStartup.Active || Time.timeScale>0)TerrainLandingGuard.Tick(now, _ctxSince, walkMissing > 0); }
             catch (Exception ex) { ModEntry.LogErrorOnce("TerrainLandingGuard.Tick", ex); }
             if (NativeSceneLoader.HeavyFrame || (settled && !_prevFrontLoad)) return;
@@ -560,7 +566,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             if (!floorsUrgent && (Time.unscaledDeltaTime > 0.25f || now < _placementQuietUntil)) return;
 
             bool exhausted = _workCursor >= _workList.Count;
-            float rebuildGap = _waitingCount > 0 ? 5f : CustomSlimes.ChartStartup.Active ? .12f : floorsUrgent ? .25f : 1.2f;
+            float rebuildGap = _waitingCount > 0 ? 5f : CustomSlimes.ChartStartup.Active ? .25f : floorsUrgent ? .35f : 1.5f;
             bool rebuilt = _scanning || float.IsNegativeInfinity(_lastRebuild) || (exhausted && now - _lastRebuild > rebuildGap);
             if (rebuilt && !RebuildWorkList(now)) return;
 
@@ -573,19 +579,19 @@ namespace SlimeCorralSpawn.SceneBuilder
                 if (!rebuilt) return;
                 if (walkMissing == 0)
                 {
-                    if(_timed && !_deferredProps)_idleUntil=now+3f;
+                    if(!_deferredProps)_idleUntil=now+5f;
                     if (!_walkTimed && _placed.Count > 0)
                     {
                         _walkTimed = true;
                         try { ModEntry.LogInfo($"[Carga] Pisos/montañas listos en {(now - _ctxSince):0.0}s."); } catch { }
                     }
-                    if (!_timed && _placed.Count > 0 && CountUnspawned() == 0)
+                    if (!_timed && _placed.Count > 0 && !_scanMissing)
                     {
                         _timed = true;
                         try { ModEntry.LogInfo($"[Carga] Cola de modelos residentes al día en {(now - _ctxSince):0.0}s ({_placed.Count} registros en el slot)."); }
                         catch { }
                     }
-                    if (!_verified && _placed.Count > 0 && ModDiagnostics.Enabled && CountUnspawned() == 0)
+                    if (!_verified && _placed.Count > 0 && ModDiagnostics.Enabled && !_scanMissing && !CustomSlimes.ChartStartup.Active)
                     {
                         _verified = true;
                         var keys = new System.Collections.Generic.List<string>();
@@ -639,16 +645,17 @@ namespace SlimeCorralSpawn.SceneBuilder
             ConsumeWorkList(frameStart - NativeSceneLoader.FrameCost, budget, cap);
         }
 
-        private static int CountMissingWalkables()
+        private static bool HasMissingWalkables()
         {
-            int n = 0;
             foreach (var kv in _placed)
             {
                 var p = kv.Value;
                 if (p == null || p.Editing || (p.LiveInstanceId != 0 && !p.MissingTerrainCollider)) continue;
-                if (PlacedCellStreamer.IsWalkable(p) && PlacedCellStreamer.ShouldHydrate(p)) n++;
+                if (!PlacedCellStreamer.IsDestination(p.Position) &&
+                    !PlacedCellStreamer.NearArrival(p.Position,true,Math.Max(Math.Abs(p.ScaleMul.x),Math.Abs(p.ScaleMul.z)))) continue;
+                if (PlacedCellStreamer.ShouldHydrate(p) && PlacedCellStreamer.IsWalkable(p)) return true;
             }
-            return n;
+            return false;
         }
 
         internal static bool HasPendingTerrainNear(Vector3 point)
@@ -665,23 +672,12 @@ namespace SlimeCorralSpawn.SceneBuilder
             return false;
         }
 
-        private static int CountUnspawned()
-        {
-            int n = 0;
-            foreach (var kv in _placed)
-            {
-                var p = kv.Value;
-                if (p != null && !p.Editing && p.LiveInstanceId == 0 && PlacedCellStreamer.ShouldHydrate(p)) n++;
-            }
-            return n;
-        }
-
         /// <summary>Arma la lista de pendientes lista-para-spawnear, ordenada (pisos primero, luego por cercanía).
         /// Barato de consumir después. Solo se llama cuando la cola se agota o cada ~1s.</summary>
         private static readonly HashSet<string> PendingLegacyKeys = new();
         private static readonly List<PlacedSceneModel> Scan = new();
         private static readonly HashSet<NativeSceneIndex.Source> DeferredSources = new();
-        private static bool _scanning, _scanFloors;
+        private static bool _scanning, _scanFloors, _scanMissing;
         private static readonly List<PlacedSceneModel> Plan=new();
         private static int _scanIndex, _planIndex;
         private static void EndScan()
@@ -689,6 +685,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             _scanning=false;
             Scan.Clear();
             DeferredSources.Clear();
+            availableSources.Clear();
             Plan.Clear();
             _scanIndex=0; _planIndex=-1;
         }
@@ -698,6 +695,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             if(!_scanning)
             {
                 _lastRebuild=now;
+                _scanMissing=false;
                 _deferredProps=false;
                 _scanFloors=PrioritizingFloors;
                 UpdatePlayerPos();
@@ -731,6 +729,8 @@ namespace SlimeCorralSpawn.SceneBuilder
                     }
                     continue;
                 }
+                _scanMissing=true;
+                if(retryAt.TryGetValue((p.Zone,p.Key,p.NativeId),out float retry) && now<retry)continue;
                 if (floorsFirst && !PlacedCellStreamer.IsWalkable(p))
                 {
                     _deferredProps = true;
@@ -751,10 +751,13 @@ namespace SlimeCorralSpawn.SceneBuilder
                     info = SceneModelLibrary.FindModel(p.Zone, p.Key);
                 }
                 info ??= SceneModelLibrary.FindModel(p.Zone, p.Key);
-                if (info == null || !SceneModelLibrary.CanSpawn(info)) continue;
+                if (info == null || !SceneModelLibrary.CanSpawn(info)){
+                    retryAt[(p.Zone,p.Key,p.NativeId)]=now+1.5f;
+                    continue;
+                }
                 // UNA sola vez por modelo y sesión: RebuildWorkList corre hasta 5 veces por segundo y esto se
                 // llamaba para los ~289 pendientes en cada pasada. Puro trabajo repetido durante la carga.
-                bool walk = SceneModelLibrary.IsWalkableTerrain(info);
+                bool walk = PlacedCellStreamer.IsWalkable(p);
                 // En el arranque solo pre-cargar assets de terreno: copiar 700 props retrasa los pisos.
                 bool native = NativeSceneLoader.Index?.Find(p.Zone, p.Key) != null;
                 if (!native && (walk || now - _ctxSince >= 2f))
@@ -764,7 +767,7 @@ namespace SlimeCorralSpawn.SceneBuilder
                 bool destination = PlacedCellStreamer.IsDestination(p.Position);
                 p.SpawnPriority = walk ? (destination ? 0 : 1) : (destination ? 2 : 3);
                 p.SortKey = PlacedCellStreamer.ArrivalDistanceSquared(p.Position, _playerPos);
-                if(!destination && PlacedCellStreamer.StaticExpansion(p)){
+                if(!destination){
                     float reach=PlacedCellStreamer.ExpansionReach(walk,Math.Max(Math.Abs(p.ScaleMul.x),Math.Abs(p.ScaleMul.z)));
                     if(p.SortKey>reach*reach)p.SpawnPriority=walk?4:5;
                 }
@@ -790,12 +793,8 @@ namespace SlimeCorralSpawn.SceneBuilder
             if (pendKeys.Count == 0) return true;
             // Descomprimir texturas DESPUÉS de spawnear pisos: si lo hacemos ahora, el jugador se cae.
             if (now - _ctxSince >= 10f) return true;
-            for (int i = 0; i < _workList.Count; i++)
-            {
-                var wp = _workList[i];
-                if (SceneModelLibrary.IsWalkableTerrain(SceneModelLibrary.FindModel(wp.Zone, wp.Key)))
-                    return true;
-            }
+            if (_workList.Count>0 && _workList[0].SpawnPriority<=1) return true;
+            if (!CustomSlimes.ChartStartup.Active) return true;
             try { SceneModelStore.PreloadTextureFor(pendKeys); } catch { }
             // Pre-buscar los SHADERS reales de lo colocado → la reconstrucción los encuentra al toque (menos
             // fallback Unlit blanco/gris; el material se ve bien antes).
@@ -808,6 +807,7 @@ namespace SlimeCorralSpawn.SceneBuilder
         {
             long deadline = start + (long)(budget * System.Diagnostics.Stopwatch.Frequency);
             int attempted = 0;
+            float now=Time.realtimeSinceStartup;
             while (_workCursor < _workList.Count && attempted < maxCount)
             {
                 if (System.Diagnostics.Stopwatch.GetTimestamp() >= deadline) break;
@@ -815,9 +815,13 @@ namespace SlimeCorralSpawn.SceneBuilder
                 attempted++;
                 if (p.Editing || p.LinkedObject != null || !PlacedCellStreamer.ShouldHydrate(p) ||
                     !_placed.TryGetValue(p.UniqueId, out var current) || current != p) continue;
+                var key=(p.Zone,p.Key,p.NativeId);
+                if(retryAt.TryGetValue(key,out float when) && when>now)continue;
                 var info = SceneModelLibrary.FindModel(p.Zone, p.Key);
                 if (info == null || !SceneModelLibrary.CanSpawn(info)) continue;
                 RespawnOneInternal(p, info);
+                if(p.LiveInstanceId==0)retryAt[key]=now+.7f;
+                else retryAt.Remove(key);
             }
         }
 
@@ -1146,8 +1150,11 @@ namespace SlimeCorralSpawn.SceneBuilder
             _workCursor = 0;
             _ctxSince = -1f;
             _timed = _verified = _walkTimed = false;
+            _walkMissing=0;_floorPhase=-1f;_deferredProps=false;
+            _idleUntil=_checkWalkAt=_lastPlayerPosTime=0;
             _ownedChecked.Clear();
             _terrainIndexChecked.Clear();
+            retryAt.Clear();
             PendingLegacyKeys.Clear();
             _colSweepKeys.Clear();
             _colSweepCursor = 0;

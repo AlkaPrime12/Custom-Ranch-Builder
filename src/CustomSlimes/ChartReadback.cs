@@ -85,7 +85,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             if(readingColors.Contains(id)||transfers.Count>=12)return;
             int version=epoch;
             var previous=RenderTexture.active;
-            var rt=RenderTexture.GetTemporary(16,16,0,RenderTextureFormat.ARGB32);
+            var rt=RenderTexture.GetTemporary(16,16,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
             try{
                 Graphics.Blit(texture,rt);
                 transfers.Add(new Transfer{Target=rt,Size=1024,Request=AsyncGPUReadback.Request(rt,0,TextureFormat.RGBA32),

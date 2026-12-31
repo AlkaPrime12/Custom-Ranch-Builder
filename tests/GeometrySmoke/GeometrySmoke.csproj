@@ -5,6 +5,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../ModProject/SlimeCorralSpawn/SceneBuilder/Csg*.cs" />
+    <Compile Include="../../src/SceneBuilder/Csg*.cs" />
   </ItemGroup>
 </Project>

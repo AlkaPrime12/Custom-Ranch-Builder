@@ -26,11 +26,14 @@ namespace SlimeCorralSpawn.CustomSlimes
                 if(caption!=syncLine.text)syncLine.text=caption;
             }
             if(netDetail!=null){
-                netDetail.text=state.Length==0?T("Sin sesión en curso","No active session"):state;
-                netPlayers.text=Multiplayer.IsActive?Multiplayer.Players.Count+T(" en la partida"," in session"):
+                string detail=state.Length==0?T("Sin sesión en curso","No active session"):state;
+                string players=Multiplayer.IsActive?Multiplayer.Players.Count+T(" en la partida"," in session"):
                     Multiplayer.IsInstalled?T("Multijugador instalado","Multiplayer installed"):T("Falta Ranching Together","Ranching Together missing");
-                netCounts.text=SceneBuilderManager.Count+T(" modelos     /     "," models     /     ")+
+                string counts=SceneBuilderManager.Count+T(" modelos     /     "," models     /     ")+
                     SpawnerManager.All.Count+T(" generadores     /     "," spawners     /     ")+SlimeLibrary.Designs.Count+T(" especies propias"," custom species");
+                if(netDetail.text!=detail)netDetail.text=detail;
+                if(netPlayers!=null && netPlayers.text!=players)netPlayers.text=players;
+                if(netCounts!=null && netCounts.text!=counts)netCounts.text=counts;
             }
         }
         private static void HeaderStatus(int x,int y,int w,int h){

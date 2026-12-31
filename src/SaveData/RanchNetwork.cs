@@ -22,6 +22,7 @@ namespace SlimeCorralSpawn.SaveData
         private static double next,check,requestAt,deadline;
         private static int revision,seq,index;
         private static string[] frames;
+        private static System.Threading.Tasks.Task<string[]> encoding;
         private static string slot,session,ticket,receipt;
         private static int rejected;
         private static double audit,noticeUntil;
@@ -46,7 +47,7 @@ namespace SlimeCorralSpawn.SaveData
             if(guest && ReadOnly)return Loc.Native("Solo lectura","Read only");
             if(sent!=null)return Loc.Native("Confirmando...","Confirming...");
             if(inbox.Count!=0||incoming.Count!=0)return Loc.Native("Recibiendo...","Receiving...");
-            if(dirty)return Loc.Native("Actualizando...","Updating...");
+            if(dirty || encoding!=null)return Loc.Native("Actualizando...","Updating...");
             return (guest?(Loc.Native("Invitado","Guest")):(Loc.Native("Anfitrión","Host")))+"   /   "+revision;
         }
         private static bool Editable(string k)=>k.Length>1 && k[0] is 'm' or 's' or 'b' or 'd' or 'g';
@@ -55,7 +56,13 @@ namespace SlimeCorralSpawn.SaveData
         private static double Now=>Time.realtimeSinceStartupAsDouble;
         private static void End(){
             bool wasGuest=guest;ReadOnly=false;session=ticket=receipt=null;rejected=0;audit=noticeUntil=0;
-            live=guest=dirty=sendFull=false;confirmed.Clear();sent=null;revision=0;
+            // A departing host's last snapshot may still be serializing. Drop it
+            // without clearing its dictionary or sending frames in the next session.
+            live=guest=dirty=sendFull=false;confirmed=new();sent=null;revision=0;
+            if(encoding!=null){
+                _=encoding.ContinueWith(t=>{_ = t.Exception;},System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted);
+                encoding=null;
+            }
             next=deadline=check=requestAt=0;slot=null;incoming.Clear();inbox.Clear();frames=null;
             CustomSlimes.MissionLog.ClearReceipts();
             RanchActors.Reset();
@@ -102,6 +109,7 @@ namespace SlimeCorralSpawn.SaveData
         // Scene entries dominate large saves. Compare their mutable arrays before reusing the wire value.
         private sealed class SavedModel{
             private string value,key,zone,native,finish,uid;
+            internal string WireKey {get;private set;}
             private int tint;
             private float scale;
             private float[] pos,rot,size;
@@ -110,6 +118,7 @@ namespace SlimeCorralSpawn.SaveData
                 if(value!=null && uid==e.UniqueId && key==e.Key && zone==e.Zone && native==e.NativeId &&
                    tint==e.TintRgb && finish==e.Finish && scale==e.Scale && Same(pos,e.Position) &&
                    Same(rot,e.Rotation) && Same(size,e.Scale3))return value;
+                if(WireKey==null || uid!=e.UniqueId)WireKey="m"+e.UniqueId;
                 uid=e.UniqueId;key=e.Key;zone=e.Zone;native=e.NativeId;tint=e.TintRgb;finish=e.Finish;scale=e.Scale;
                 pos=e.Position?.ToArray();rot=e.Rotation?.ToArray();size=e.Scale3?.ToArray();
                 return value=JsonSerializer.Serialize(e);
@@ -118,13 +127,19 @@ namespace SlimeCorralSpawn.SaveData
         private static readonly ConditionalWeakTable<SceneModelSaveEntry,SavedModel> cache=new();
         internal static string ModelRow(SceneModelSaveEntry model)=>cache.GetValue(model,static _=>new SavedModel()).Encode(model);
         private static Rows Capture(ModSaveData data){
-            var rows=new Rows();
+            var rows=new Rows(data.SceneModels.Count + data.Structures.Count + data.Plots.Count);
             void Add<T>(string kind,IEnumerable<T> items,Func<T,string> key){
-                foreach(var x in items)if(x!=null && !string.IsNullOrWhiteSpace(key(x)))
-                    rows[kind+key(x)]=JsonSerializer.Serialize(x);
+                foreach(var x in items)if(x!=null){
+                    var id=key(x);
+                    if(!string.IsNullOrWhiteSpace(id))rows[kind+id]=JsonSerializer.Serialize(x);
+                }
             }
-            foreach(var model in data.SceneModels)
-                if(!string.IsNullOrEmpty(model?.UniqueId))rows["m"+model.UniqueId]=ModelRow(model);
+            foreach(var model in data.SceneModels){
+                if(string.IsNullOrEmpty(model?.UniqueId))continue;
+                var saved=cache.GetValue(model,static _=>new SavedModel());
+                string value=saved.Encode(model);
+                rows[saved.WireKey]=value;
+            }
             Add("s",data.Structures,x=>x.UniqueId);
             Add("p",data.Plots,x=>x.UniqueId);Add("b",data.Spawners,x=>x.Id);
             Add("d",data.Strokes,x=>x.UniqueId);Add("g",data.Polygons,x=>x.UniqueId);
@@ -298,7 +313,9 @@ namespace SlimeCorralSpawn.SaveData
             }
         }
         private static void Send(RanchPacket p){
-            frames=p.Split(guest?16:RanchPacket.MaxParts);index=0;seq++;
+            if(!guest && (p.Full || p.Rows.Count>=256))encoding=p.SplitSnapshot();
+            else frames=p.Split(guest?16:RanchPacket.MaxParts);
+            index=0;seq++;
         }
         private static void Flush(){
             for(int i=0;i<2 && frames!=null;i++){
@@ -328,6 +345,11 @@ namespace SlimeCorralSpawn.SaveData
             }
             double now=Now;
             try{
+                if(encoding!=null){
+                    if(!encoding.IsCompleted)return;
+                    var job=encoding;encoding=null;
+                    frames=job.GetAwaiter().GetResult();
+                }
                 if(frames!=null){Flush();return;}
                 if(inbox.Count>0&&(guest||receipt==null)){
                     Accept(inbox.Dequeue(),ModDataManager.GetCurrentData());

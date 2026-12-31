@@ -175,7 +175,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             ByRoot[rootId] = entry;
             // Reattaching an unchanged streamed cell doesn't change its map.
             // Saved edits invalidate the chart separately, as does replacing a disk proxy.
-            if (model.SurveyedFromDisk != model.BuiltFromDisk) CustomSlimes.WorldMapLayer.Dirty();
+            if (model.SurveyedFromDisk != model.BuiltFromDisk) CustomSlimes.WorldMapLayer.ModelAttached();
             NeighbourIndex.Invalidate();
             try
             {

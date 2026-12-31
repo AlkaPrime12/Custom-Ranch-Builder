@@ -25,26 +25,33 @@ namespace SlimeCorralSpawn.SceneBuilder
         private const float Step = 1.16f;
         private static readonly Dictionary<int, Layer> Surfaces = new();
         private static readonly Dictionary<int, Layer> Layers = new();
-        // Index manually placed grass by cached renderer bounds. Walking only queries the
+        // Index floors and grass by cached renderer bounds. Walking only queries the
         // current tile. Oversized items use a single entry rather than thousands of buckets.
         private readonly record struct Patch(Vector3 Min,Vector3 Max,int X,int Z,int EndX,int EndZ);
         private static readonly Dictionary<PlacedSceneModel,Patch> Tufts = new();
         private static readonly Dictionary<(int,int),HashSet<PlacedSceneModel>> TuftCells=new();
         private static readonly HashSet<PlacedSceneModel> LargeTufts=new();
-        private static void IndexTuft(PlacedSceneModel piece,Patch patch,bool add){
+        private static Patch Coverage(Vector3 min,Vector3 max,float pad){
+            static int Cell(float v)=>(int)Math.Floor(Math.Clamp(v,-1e6f,1e6f)/(Width*Step));
+            return new Patch(min,max,Cell(min.x-pad),Cell(min.z-pad),Cell(max.x+pad),Cell(max.z+pad));
+        }
+        private static void IndexPatch(PlacedSceneModel piece,Patch patch,bool add,
+            Dictionary<(int,int),HashSet<PlacedSceneModel>> cells,HashSet<PlacedSceneModel> large){
             if((long)patch.EndX-patch.X>8 || (long)patch.EndZ-patch.Z>8){
-                if(add)LargeTufts.Add(piece);else LargeTufts.Remove(piece);
+                if(add)large.Add(piece);else large.Remove(piece);
                 return;
             }
             for(int x=patch.X;x<=patch.EndX;x++)for(int z=patch.Z;z<=patch.EndZ;z++){
                 if(add){
-                    if(!TuftCells.TryGetValue((x,z),out var set))TuftCells[(x,z)]=set=new();
+                    if(!cells.TryGetValue((x,z),out var set))cells[(x,z)]=set=new();
                     set.Add(piece);
-                }else if(TuftCells.TryGetValue((x,z),out var set) && set.Remove(piece) && set.Count==0)
-                    TuftCells.Remove((x,z));
+                }else if(cells.TryGetValue((x,z),out var set) && set.Remove(piece) && set.Count==0)
+                    cells.Remove((x,z));
             }
         }
-        private static readonly Dictionary<PlacedSceneModel, (Vector3 Min, Vector3 Max)> Floors = new();
+        private static readonly Dictionary<PlacedSceneModel,Patch> Floors = new();
+        private static readonly Dictionary<(int,int),HashSet<PlacedSceneModel>> FloorCells=new();
+        private static readonly HashSet<PlacedSceneModel> LargeFloors=new();
         private static readonly HashSet<PlacedSceneModel> UnknownBounds = new();
         private static bool _structureFloors;
         private static readonly List<Bounds> Exclusions = new();
@@ -131,29 +138,33 @@ namespace SlimeCorralSpawn.SceneBuilder
         internal static void Track(PlacedSceneModel piece, bool attached)
         {
             if (piece.Key == null) return;
-            if (piece.WalkableTerrain == true && Eligible(piece))
-            {
-                Floors.Remove(piece);
-                UnknownBounds.Remove(piece);
-                if (attached)
-                {
-                    if (PlacedSceneRenderBudget.TryBounds(piece.LiveInstanceId, out var bounds))
-                        Floors[piece] = (bounds.min, bounds.max);
-                    else UnknownBounds.Add(piece);
-                }
-                FloorAdded();
+            bool wasFloor=UnknownBounds.Remove(piece);
+            if(Floors.Remove(piece,out var floor)){
+                IndexPatch(piece,floor,false,FloorCells,LargeFloors);
+                wasFloor=true;
             }
-            else if (piece.Key.Contains("Grass", StringComparison.OrdinalIgnoreCase))
+            if(Tufts.Remove(piece,out var old)){
+                IndexPatch(piece,old,false,TuftCells,LargeTufts);
+                _dirty=true;
+            }
+            if (attached && piece.WalkableTerrain == true && Eligible(piece))
             {
-                if(Tufts.Remove(piece,out var old))IndexTuft(piece,old,false);
-                if(attached && PlacedSceneRenderBudget.TryBounds(piece.LiveInstanceId,out var b)){
+                if (PlacedSceneRenderBudget.TryBounds(piece.LiveInstanceId, out var bounds)){
+                    var patch=Coverage(bounds.min,bounds.max,1f);
+                    Floors[piece]=patch;
+                    IndexPatch(piece,patch,true,FloorCells,LargeFloors);
+                }else UnknownBounds.Add(piece);
+                FloorAdded();
+                return;
+            }
+            if(wasFloor)FloorAdded();
+            if (attached && piece.Key.Contains("Grass", StringComparison.OrdinalIgnoreCase))
+            {
+                if(PlacedSceneRenderBudget.TryBounds(piece.LiveInstanceId,out var b)){
                     b.Expand(new Vector3(.45f,1f,.45f));
-                    var min=b.min;var max=b.max;
-                    const float span=Width*Step;
-                    int Cell(float value)=>(int)Math.Floor(Math.Clamp(value,-1e6f,1e6f)/span);
-                    var patch=new Patch(min,max,Cell(min.x-.5f),Cell(min.z-.5f),Cell(max.x+.5f),Cell(max.z+.5f));
+                    var patch=Coverage(b.min,b.max,.5f);
                     Tufts[piece]=patch;
-                    IndexTuft(piece,patch,true);
+                    IndexPatch(piece,patch,true,TuftCells,LargeTufts);
                 }
                 _dirty=true;
             }
@@ -185,10 +196,17 @@ namespace SlimeCorralSpawn.SceneBuilder
             if (_structureFloors || UnknownBounds.Count != 0) return true;
             const float side = Width * Step;
             float left = x * side - 1f, back = z * side - 1f;
-            foreach (var b in Floors.Values)
+            if(FloorCells.TryGetValue((x,z),out var near))
+                foreach(var piece in near){
+                    var b=Floors[piece];
+                    if(b.Max.y>=height-70f && b.Min.y<=height+25f)return true;
+                }
+            foreach (var piece in LargeFloors){
+                var b=Floors[piece];
                 if (b.Max.x >= left && b.Min.x <= left + side + 2f &&
                     b.Max.z >= back && b.Min.z <= back + side + 2f &&
                     b.Max.y >= height - 70f && b.Min.y <= height + 25f) return true;
+            }
             return false;
         }
 
@@ -225,7 +243,7 @@ namespace SlimeCorralSpawn.SceneBuilder
         {
             if (_mesh != null && _grass != null && _mesh!=blades) return true;
             if (now < _nextLookup) return _mesh!=null && _grass!=null;
-            _nextLookup = now + 4f;
+            _nextLookup = now + 15f;
             foreach (var manager in Resources.FindObjectsOfTypeAll<Il2Cpp.DecoInstanceManager>())
                 if (UsePass(manager)) return true;
             NativeSceneLoader.RequestGrassPass();
@@ -642,7 +660,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             FreeBatches.Clear(); TileExclusions.Clear();
             _hasFloors = _dirty = false;
             Tufts.Clear();TuftCells.Clear();LargeTufts.Clear();
-            Floors.Clear();
+            Floors.Clear();FloorCells.Clear();LargeFloors.Clear();
             UnknownBounds.Clear();
             _structureFloors = false;
             Surfaces.Clear();

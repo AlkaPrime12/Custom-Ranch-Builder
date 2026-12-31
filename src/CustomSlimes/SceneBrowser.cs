@@ -254,6 +254,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                 if(previous==m && c.Preview.texture!=null && c.Preview.color.a>0)continue;
                 var cached=_favorites?SceneThumbnailRenderer.Favorite(m):SceneThumbnailRenderer.Get(m);
                 c.Preview.texture=cached;
+                c.Preview.enabled=cached!=null;
                 c.Preview.color=cached!=null?Color.white:Color.clear;
                 c.Loading.text=cached!=null?"":"...";
                 if(cached==null)Previews.Add((m,c.Preview));

@@ -1,105 +1,169 @@
-<p align="center"><img src="docs/images/custom-ranch-builder-logo.png" alt="Custom Ranch Builder logo" width="560"></p>
+<p align="center"><img src="docs/images/custom-ranch-builder-logo.png" alt="Custom Ranch Builder" width="560"></p>
 
-# Custom Ranch Builder 2.4.0
+<h1 align="center">Custom Ranch Builder 2.4.0</h1>
+<p align="center"><b>Slime Rancher 2</b> &nbsp; · &nbsp; <a href="https://github.com/ThatFinn/Starlight">Starlight</a> × <a href="https://github.com/pyeight/SlimeRancher2Multiplayer">Ranching Together</a></p>
 
 ![Custom Ranch Builder 2.4.0 with Starlight and Ranching Together](docs/images/custom-ranch-builder-2.4.0.jpg)
 
-Build wherever you want in Slime Rancher 2. Place plots and scenery, make new worlds, add slimes and missions, then share your creations.
+Build a seaside ranch, turn a patch of the Rainbow Fields into a new trail, or put an entire island on the other side of a portal. Give the island its own weather, slimes and intercom stories. When friends come over, they can build with you or take a copy home as a DLL.
 
----
+**[Install](#install) · [Worlds](#worlds) · [Expansions](#expansions) · [Scene Tool](#scene-tool) · [Ranch](#ranch-building) · [Creatures](#creatures) · [Missions](#missions) · [Map](#map) · [Co-op](#co-op) · [Controls](FEATURES.md#controls)**
 
-## Get started
+## Install
 
-Install Slime Rancher 2, MelonLoader 0.7.5 and [Starlight](https://github.com/ThatFinn/Starlight). Install [Ranching Together](https://github.com/pyeight/SlimeRancher2Multiplayer) if you want multiplayer. Everyone in a multiplayer session should use matching mod versions. Put the compiled `CustomRanchBuilder.dll` in the game's `Mods` folder and remove older copies of Custom Ranch Builder.
+1. Install MelonLoader 0.7.5 for Slime Rancher 2 and run the game once.
+2. Install [Starlight 5 with Prism](https://github.com/ThatFinn/Starlight). For co-op, install [Ranching Together](https://github.com/pyeight/SlimeRancher2Multiplayer) on each PC.
+3. With the game closed, put one copy of `CustomRanchBuilder.dll` in the game's `Mods` folder. Replace the old copy when updating.
+4. Load your save and press **F5** or click **both sticks** on a controller. Open **Settings → Files → Backup** before replacing an existing build.
 
-Press **F5** in game to open the builder. Open **Scene** to browse the game's models by zone, group and type. Place scenery, choose plots and structures, or open **Worlds** to create a studio and place its portal. Press **M** to open the map. Approach an intercom and press **F** to read or submit a mission.
+<!-- ![Builder home screen](docs/images/home.jpg) -->
 
-In Scene Tool, use **F** or **F6** for free camera, **1–4** for move, rotate, free and scale, **Ctrl+click** to add or remove objects from the selection, **Ctrl+U** for hue, saturation and lightness, and **Ctrl+Z / Ctrl+Y** for undo and redo. Hold the right mouse button to look around while editing.
-
-On a controller, press **L3 + R3** to toggle the menu, **LB / RB** to switch tabs and **LT / RT** to change pages. From the home screen, **X** opens Worlds and **Y** opens the controller guide. These button names follow Xbox layout.
+| What would you like to make? | Start here |
+| --- | --- |
+| A separate island with its own sky and missions | **Worlds → + New world** |
+| A playable addition to the existing ranch or a trail | **Expansions → + Capture area** |
+| A reusable building you can place several times | **Prefabs → + Capture build** |
+| A group of trees, a cliff or a bridge | **Scene → Scene Tool / Build and fly** |
 
 ---
 
 ## WORLDS
 
-Create a world with its own scenery, weather and missions, then connect it to your ranch with a portal.
+**F5 → Worlds → + New world** opens a Creation Studio. Name it, add an optional description and choose **Create and place portal**. Place the entrance at the ranch and walk through it. The studio starts with a 24 × 24 floor. Open **Scene** to build outward from there.
 
-1. Open **F5 → Worlds → + New world**. Give your Creation Studio a name and optional description. It starts with a **24 × 24** floor.
-2. Choose **Create and place portal**, enter the world and build with Scene Tool, plots, structures, spawners and missions. Use **Return to ranch** to leave or **Remove portal** to change the entrance.
-3. Inside your world, use the **Sky**, **Sea**, **Clouds**, **Sun** and **Moon** tabs to set their colors. The sun and moon also have size controls. Open **Weather** for rain, slime rain, thunder, wind and pollen settings.
-4. When you are ready to share, choose **Export world DLL**. The world can be installed by another player and reached through its portal. Use **Export new version** after updating a published world.
+<!-- ![World library, local studios and active portal](docs/images/worlds.jpg) -->
 
-The world keeps its own builds, map and missions. Its published content stays associated with its creator, while players can add their own builds. In multiplayer, the host manages shared world settings.
+### Set the atmosphere
+
+Open **Worlds** again from inside your studio. Choose a color swatch or mix the red, green and blue channels. Check the preview and select **Apply color**. **Reset** restores the selected setting.
+
+| Tab | What you can change |
+| --- | --- |
+| **Sky** | Choose the sky color independently of the water. |
+| **Sea** | Tint the ocean and the water on your world map. |
+| **Clouds** | Set the cloud tint and the color around the edge of the map. |
+| **Sun** and **Moon** | Give each its own color and set its size from 25% to 300%. |
+| **Weather** | Choose an event and variant, change intensity and adjust rain, puddles or lightning. For slime rain, pick a regional, game or custom species. **Save** stores the settings, **Activate** starts the event and **Stop** ends it. |
+
+<!-- ![World color controls and sun size](docs/images/world-environment.jpg) -->
+<!-- ![Weather variants, intensity and slime rain](docs/images/weather.jpg) -->
+
+Choose **Return to ranch** to leave. To revisit a studio, find it in **Worlds** and use **Place portal**. **Remove portal** takes down the connection and leaves the studio in your library.
+
+### Share a world
+
+1. Inside the studio, open **Worlds → Export world DLL**.
+2. Enter the world name, description and creator. Open **Review credits**, check the terms and select **Accept and export DLL**.
+3. Share the new DLL from `Mods`. The other player puts it in their own `Mods` folder alongside Custom Ranch Builder, launches the game and chooses **Worlds → Place portal** on your world.
+
+Your studio stays editable. The published copy keeps its original creator, environment and missions. A player who builds on that copy can use **Export new version** to credit their additions.
+
+<!-- ![World export and creator credits](docs/images/world-export.jpg) -->
 
 ---
 
 ## EXPANSIONS
 
-Turn a section of your ranch into a standalone expansion that other players can install.
+An expansion adds a build to an existing location. For example, you can send a friend your cliffside garden and let them choose where it fits on their ranch.
 
-1. Build the area you want to share, then open **F5 → Expansions → My maps → Capture map between two corners**.
-2. Mark opposite corners around the build. You can mark them from free camera, including from the air. Press **Enter** to save the captured area.
-3. Select the saved map and choose **Build DLL**. The mod writes the expansion DLL to the game's `Mods` folder. Share that DLL with another player.
-4. The recipient puts the DLL in their own `Mods` folder. They can open **F5 → Expansions → Installed** to review and install it, or choose **Place somewhere else** to pick another location. **Refresh library** checks for newly added maps.
+### Create an expansion DLL
 
-An expansion can include scenery and placed objects, and its area appears on the main map. Missions can refer to expansion locations. The package references the game's own models instead of bundling extracted game assets.
+1. Finish the build and open **F5 → Expansions → + Capture area**.
+2. Left-click two opposite corners. Check the selection volume from above and from the side. Include the lowest floor and the tops of the tallest pieces. Press **Enter**.
+3. Check the piece and spawner counts. Enter a title, author and description, then choose **Build DLL in Mods**.
+4. Open **Mods folder** and share the DLL named after your expansion.
+
+<!-- ![Two corners defining the expansion volume](docs/images/expansion-capture.jpg) -->
+<!-- ![Expansion details and Build DLL in Mods](docs/images/expansion-export.jpg) -->
+
+### Install a friend's expansion
+
+Put the expansion DLL in `Mods`, start the game and open **F5 → Expansions → Refresh**. Find the expansion and choose **Open**.
+
+- **Install** uses the original location. **Choose location** lets you position the build elsewhere.
+- If the selection overlaps existing builds, **Keep and install** keeps them. **Remove and install** clears the listed pieces first. This can remove an entire stroke or polygon even if only part of it crosses the selection.
+- **Installed** filters the library to expansions already in the save. **Save progress** captures your changes for a new copy. **Edit details** changes the title, author and description.
+
+<!-- ![Expansion library and installation review](docs/images/expansions.jpg) -->
 
 ---
 
 ## SCENE TOOL
 
-Browse native models by zone, group and type, then place and edit them in the world. Use free camera, move, rotate, scale, snap and duplicate. Select multiple objects with Ctrl+click or a drag rectangle. Ctrl+U adjusts hue, saturation and lightness while preserving the color differences in each selected object. The tool also supports material changes, water, lava, solid shapes, undo and redo.
+Open **F5 → Scene** and narrow the catalog by **Zone**, **Group** and **Type**. Search by name or pick a favorite. Choose **Scene Tool / Build and fly** for the compact editor. Its lower row lets you change zones and pick another model while you work.
+
+<!-- ![Model catalog and zone filters](docs/images/scene-catalog.jpg) -->
+
+| Action | Controls |
+| --- | --- |
+| Inspect the build | Toggle free camera with **F** or **F6**. Hold the right mouse button to look around and release it to use the cursor. |
+| Select a group | Drag a rectangle with the left mouse button. **Ctrl + click** adds or removes individual pieces. |
+| Transform it | **1** Move · **2** Rotate · **3** Free · **4** Scale. Choose **Snap** or **Continuous**. |
+| Change the palette | **Ctrl + U** adjusts hue, saturation and lightness relative to each original color. You can shift a whole grove toward autumn colors and keep the differences between its trees. |
+| Correct a change | **Ctrl + Z** undoes it. **Ctrl + Y** redoes it. |
+
+Use **Textures** for surface changes. Open **Shapes** to work with solids, water and lava. Duplicate a selection to repeat a section of fence or a row of trees.
+
+<!-- ![Selection and transform handles](docs/images/scene-tool.jpg) -->
+<!-- ![Hue, saturation and lightness preview](docs/images/color.jpg) -->
 
 ---
 
-## Plots, structures and gadgets
+## RANCH BUILDING
 
-Place corrals, gardens, coops, silos, incinerators and ponds. Build structures and free shapes, save prefabs, paint surfaces and place gadgets. Plot upgrades and placed content are saved with the ranch.
+- **Plots** lets you buy and place corrals, gardens, coops, silos, incinerators and ponds. Open **My plots** to move or upgrade one.
+- **Parts** groups building pieces by category. **Material & colour** opens the brush for finishing surfaces.
+- **Free build** lets you draw floors and custom shapes. Use **Prefabs → + Capture build** to save a group of pieces under one name and place copies later.
+- **Music** lets you choose a zone or an entire region and set a track for the morning, afternoon, night or the whole day.
 
----
+<!-- ![Plots, parts and saved prefabs](docs/images/building.jpg) -->
 
-## Spawners and custom slimes
+## CREATURES
 
-Place creature spawners, Gordos and treasure pods. Edit custom slimes with appearance, diet, color bands, plorts and Slimepedia text. Treasure pods can contain items or blueprints and can be connected to missions.
+**My slimes** lets you set color bands, appearance, diet, plorts and Slimepedia text. Use **Spawners** to place groups of slimes or animals. Add a Gordo to a path or hide a treasure pod with an item or blueprint. You can tie a pod to a mission so it appears when the player reaches that part of the story.
 
----
+<!-- ![Custom slime editor and spawner groups](docs/images/creatures.jpg) -->
 
-## Missions and intercoms
+## MISSIONS
 
-Create dialogue and delivery stories with multiple phases. Requirements can include items, world or expansion discovery, earlier missions, time limits and a player count. Players interact through an intercom. Mission packs can be exported separately or included with a world.
+Open **Worlds → Missions → Intercom** and place a terminal on level ground. Choose **+ Mission / phase**, pick a speaker and write the message. Ask for a delivery, send the player to a landmark or leave a letter to read.
 
----
+Use **Phases · dialogue · co-op** to connect steps, set prerequisites, add a timer or require more players. Players approach the intercom and press **F** to read or turn in an order. Export the story with the world or use **DLL** in Missions to share the mission pack separately.
 
-## Maps and weather
+<!-- ![Intercom, dialogue and mission phases](docs/images/missions.jpg) -->
 
-Press M to view the current world. The custom chart draws terrain, rocks, vegetation, water, lava and placed objects with their own colors. It shows plots, remaining Gordos, treasure pods, intercoms and player markers. Cached chart sections are reused when the map reopens and refreshed when content changes.
+## MAP
 
----
+Press **M** to see your builds. Expansions and loose scenery appear on the main map. A studio has its own chart with terrain, vegetation, water and lava. Look for plots, Gordos, treasure pods, intercoms and other players in the same world.
 
-## Multiplayer, interface and performance
+In **2.4.0**, lighter midtones keep stone and grass visible in shadow. The shore follows the water, including where two expansions meet. The map reuses finished sections and groups scenery updates while a build loads.
 
-Starlight supplies UI and shared data support. Ranching Together adds multiplayer support. The host owns the shared world and mission state. The menu has controller navigation and English, Spanish, Chinese, Russian, French and Portuguese translations. Loading work is spread across frames, and built scenery stays resident while walking to reduce repeated model loading.
+<!-- ![Custom world map and markers](docs/images/map.jpg) -->
+
+## CO-OP
+
+Use the same mod versions and world or expansion DLLs on each PC. The host places portals, manages plots and saves the ranch. Each player keeps their own camera and favorites. The host can lock guest editing in **Settings → Network**.
+
+If a build looks out of date, a guest can choose **Request ranch snapshot** or the host can choose **Resend ranch**. Starlight handles shared save data and multiplayer messages. Prism registers custom species and their products.
+
+<!-- ![Ranching Together session and guest permissions](docs/images/network.jpg) -->
+
+### Loading in 2.4.0
+
+**Settings → Gameplay → Loading mode** controls how much scenery the builder prepares around your arrival point. Terrain gets a wider range than decorations. Once you enter the game, the builder works outward in small batches and keeps placed scenery in the active world as you walk.
+
+See [loading distances, controller shortcuts and settings](FEATURES.md) for the full reference.
 
 ---
 
 ## Building from source
 
-The project targets .NET 6. Build with the game's MelonLoader generated interop assemblies and an official Starlight installation. Pass your own game directory to MSBuild.
+Use the .NET 6 SDK, Starlight 5 and the interop assemblies generated by MelonLoader on your first launch.
 
 ```powershell
-dotnet build CustomRanchBuilder.csproj -c Release -p:GameDir="C:\path\to\Slime Rancher 2"
+dotnet build CustomRanchBuilder.csproj -c Release -p:GameDir="C:\Games\Slime Rancher 2"
 ```
 
-The optional native scene index is generated locally from the game. Without it, scene models use the live scan and some loading paths are slower. The index and game assets are not distributed here.
+The output is `bin/Starlight/CustomRanchBuilder.dll`. A standard build discovers models in loaded scenes. If you already have a local scene index, pass its path with `-p:NativeSceneIndexPath="C:\CRB\native_scenes.tsv.gz"` to enable indexed lookups.
 
----
-
-## Project layout
-
-- `src/` contains the mod source.
-- `Catalog/Menu.tsv` contains menu translations, and `Catalog/Log.csv` contains translated log messages.
-- `tests/` contains standalone checks for saves, maps, missions and other logic.
-
-See [Features and controls](FEATURES.md) for the full menu guide. The Community Marketplace is currently disabled.
-
-Custom Ranch Builder is fan-made and is not affiliated with Monomi Park. Credits to [Starlight](https://github.com/ThatFinn/Starlight), [Ranching Together](https://github.com/pyeight/SlimeRancher2Multiplayer), MelonLoader and everyone who shared feedback.
+Custom Ranch Builder is a fan project for Slime Rancher 2 by Monomi Park. Thanks to the creators of [Starlight](https://github.com/ThatFinn/Starlight) and [Ranching Together](https://github.com/pyeight/SlimeRancher2Multiplayer).

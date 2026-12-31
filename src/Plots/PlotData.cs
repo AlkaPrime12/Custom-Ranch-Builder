@@ -28,6 +28,9 @@ namespace SlimeCorralSpawn.Plots
         // Runtime-only: el contenido ya fue restaurado tras recargar. Hasta entonces NO capturar
         // (evita pisar lo guardado con un plot recién spawneado y vacío).
         [System.NonSerialized] public bool ContentReady;
+        [System.NonSerialized] private float retryAt;
+        private static int restoreCursor;
+        private static float nextAudit;
 
         // OPTIMIZACIÓN anti-lag: cachear el LandPlot para no hacer GetComponentInChildren en CADA tick
         // de CADA driver (collector/feeder/garden/content). Con muchos corrales eso era lag mid-game.
@@ -66,6 +69,7 @@ namespace SlimeCorralSpawn.Plots
         public static void Register(PlotData data)
         {
             allPlots[data.UniqueId] = data;
+            nextAudit = 0;
             _snapshotDirty = true;
         }
 
@@ -145,6 +149,7 @@ namespace SlimeCorralSpawn.Plots
             pd.ContentReady = false;
             pd.LinkedObject = null;
             allPlots[uid] = pd;
+            nextAudit=0;
             _snapshotDirty = true;
         }
 
@@ -182,7 +187,8 @@ namespace SlimeCorralSpawn.Plots
         /// <summary>Al volver al menú principal: desvincular todo para re-spawnear limpio al re-entrar.</summary>
         public static void ResetLinksForSceneChange()
         {
-            foreach (var kv in allPlots) kv.Value.LinkedObject = null;
+            restoreCursor=0;nextAudit=0;
+            foreach (var kv in allPlots) { kv.Value.LinkedObject = null;kv.Value.retryAt=0; }
             ContentPersistence.ClearCache();
             Placement.CorralRegistrationHelper.ClearRegistrationState();
             Placement.UpgradeActivationHelper.ClearState();
@@ -192,6 +198,9 @@ namespace SlimeCorralSpawn.Plots
         public static void ResetLoadState()
         {
             _dataLoaded = false;
+            restoreCursor=0;nextAudit=0;
+            captureCursor=-1;contentDirty=false;
+            _lastContentCapture=_lastDiskSave=0;
             allPlots.Clear();
             _snapshotDirty = true;
         }
@@ -287,40 +296,38 @@ namespace SlimeCorralSpawn.Plots
         private static float _lastContentCapture;
         private static float _lastDiskSave;
 
-        /// <summary>
-        /// Captura el CONTENIDO vivo en MEMORIA cada ~5s, pero escribe a DISCO solo cada ~30s.
-        /// Antes escribía el JSON a disco cada 3s = "tirón cada tanto" (I/O en el hilo principal).
-        /// Las transiciones de escena (OnSceneWasUnloaded/Loaded) hacen flush a disco igual.
-        /// </summary>
+        private static int captureCursor=-1;
+        private static bool contentDirty;
+        // Periodic capture is incremental. Zone transitions and explicit saves
+        // still flush all live plots before their contents can be unloaded.
         public static void UpdateContentCapture()
         {
-            if (allPlots.Count == 0) return;
-            // ★ POR QUE 1,5 s Y NO 5 ★
-            // La captura solo vale lo que valga la ULTIMA que se hizo con la parcela viva. Con 5 segundos,
-            // todo lo que hicieras en esos 5 segundos antes de irte del conservatorio se perdia — plantar
-            // y salir caminando entraba justo en esa ventana. Es una lectura en memoria de unas pocas
-            // parcelas; el disco sigue con su freno de 30 s, que es la parte cara.
-            if (Time.time - _lastContentCapture < 1.5f) return;
-            _lastContentCapture = Time.time;
-
-            bool any = false;
-            foreach (var kv in allPlots)
+            if (allPlots.Count == 0 || SaveData.ModDataManager.IsGuest || Starlight.Networking.Multiplayer.IsClient ||
+                CustomSlimes.ChartStartup.Active || SceneBuilder.NativeSceneLoader.HeavyFrame) return;
+            float now=Time.time;
+            if(captureCursor<0)
             {
-                var pd = kv.Value;
-                if (!pd.ContentReady || pd.LinkedObject == null) continue;
-                Il2Cpp.LandPlot lp = pd.GetLandPlot();   // cacheado (anti-lag)
-                if (lp == null) continue;
-                if (!Placement.CorralRegistrationHelper.ContentCaptureReady(lp)) continue;
-                ContentPersistence.CaptureContent(lp, pd);
-                SlimeCorralSpawn.SaveData.ModDataManager.SyncPlot(pd);   // en memoria (barato)
-                any = true;
+                if(now-_lastContentCapture<1.5f)return;
+                _lastContentCapture=now;
+                captureCursor=0;
             }
-            // Escritura a disco throttleada (la parte cara): cada 30s, no cada ciclo.
-            if (any && Time.time - _lastDiskSave > 30f)
+            var plots=GetAll();
+            long end=System.Diagnostics.Stopwatch.GetTimestamp()+System.Diagnostics.Stopwatch.Frequency/2000;
+            for(int i=0;i<6 && captureCursor<plots.Count;i++)
             {
-                _lastDiskSave = Time.time;
-                SlimeCorralSpawn.SaveData.ModDataManager.Save();
+                if(i>0 && System.Diagnostics.Stopwatch.GetTimestamp()>=end)break;
+                var pd=plots[captureCursor++];
+                if(pd==null || !pd.ContentReady || pd.LinkedObject==null)continue;
+                var lp=pd.GetLandPlot();
+                if(lp==null || !Placement.CorralRegistrationHelper.ContentCaptureReady(lp))continue;
+                ContentPersistence.CaptureContent(lp,pd);
+                contentDirty|=SaveData.ModDataManager.SyncChangedPlot(pd);
             }
+            if(captureCursor>=plots.Count)captureCursor=-1;
+            if(!contentDirty || now-_lastDiskSave<30f)return;
+            _lastDiskSave=now;
+            SaveData.ModDataManager.Save();
+            contentDirty=false;
         }
 
         public static void UpdateRetry()
@@ -345,25 +352,33 @@ namespace SlimeCorralSpawn.Plots
             // Esperar material Lit del juego para que los materiales tengan normal map real.
             if (!Placement.PlacementManager.LitTemplateReady) return;
 
-            // ¿Queda algún plot sin re-crear? Si no, nada que hacer.
-            bool anyUnlinked = false;
-            foreach (var kv in allPlots) if (kv.Value.LinkedObject == null) { anyUnlinked = true; break; }
-            if (!anyUnlinked) return;
-
-            // Varios plots por frame al cargar (sin bajar calidad).
+            float now=Time.realtimeSinceStartup;
+            if (now<nextAudit) return;
+            var plots=GetAll();
+            bool loading=CustomSlimes.ChartStartup.Active;
             int budget = RestoreBudget.PlotsPerFrame;
-            foreach (var kv in allPlots)
+            if(restoreCursor>=plots.Count)restoreCursor=0;
+            int checks=Math.Min(plots.Count-restoreCursor,32);
+            while (checks-- > 0)
             {
-                if (kv.Value.LinkedObject != null) continue;
-                kv.Value.LinkedObject = SlimeCorralSpawn.Placement.RealPlotManager.RespawnFromSave(kv.Value);
-                if (kv.Value.LinkedObject != null && --budget <= 0) return;
+                var plot=plots[restoreCursor++];
+                if (plot.LinkedObject!=null || plot.retryAt>now || loading && !NearPlot(plot)) continue;
+                // Even a failed clone consumes this frame's allowance.
+                plot.retryAt=now+1f;
+                plot.LinkedObject=RealPlotManager.RespawnFromSave(plot);
+                if (plot.LinkedObject!=null) plot.retryAt=0;
+                if (--budget<=0) return;
             }
+            if (restoreCursor>=plots.Count) {restoreCursor=0;nextAudit=now+(loading?.2f:1f);}
         }
+
+        private static bool NearPlot(PlotData plot) =>
+            CustomSlimes.OceanWorlds.Allows(plot.Position) && SceneBuilder.PlacedCellStreamer.NearArrival(plot.Position,false);
 
         public static bool HasPendingRestore()
         {
             foreach (var kv in allPlots)
-                if (kv.Value != null && kv.Value.LinkedObject == null) return true;
+                if (kv.Value != null && kv.Value.LinkedObject == null && (!CustomSlimes.ChartStartup.Active || NearPlot(kv.Value))) return true;
             return false;
         }
 

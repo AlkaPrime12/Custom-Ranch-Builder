@@ -22,6 +22,9 @@ namespace SlimeCorralSpawn.CustomSlimes
         private static int _zoneIndex;
         private static string _mapMsg="";
         private static bool _installedOnly, _missingSource;
+        private static bool GuestSession=>Starlight.Networking.Multiplayer.IsClient || SaveData.ModDataManager.IsGuest;
+        private static string HostTools=>T("El anfitrión administra las expansiones y los archivos de la partida.",
+            "The host manages expansions and save files.");
 
         internal static bool RequestMaps(AreaMapPackage map,AreaMapService.Installation review)
         {
@@ -59,6 +62,7 @@ namespace SlimeCorralSpawn.CustomSlimes
         }
         private static void InstallMap(bool? replace)
         {
+            if(GuestSession){MapList(HostTools);return;}
             var zone=AreaMapService.Install(_review,replace);
             MapList(T("Zona guardada · ","Area saved · ")+zone.Name);
         }
@@ -110,11 +114,18 @@ namespace SlimeCorralSpawn.CustomSlimes
             else
             {
             Text(map.PieceCount+T(" piezas"," pieces")+"    /    "+map.SpawnerCount+T(" generadores"," spawners"),-149,84,773,48,20,true,UIColor.TextCategory);
-            Button(T("Instalar","Install"),383,138,317,71,()=>PrepareMap(map));
-            Button(T("Elegir ubicación","Choose location"),383,53,317,62,()=>Leave(()=>SectionStampTool.BeginMapPlacement(map)),true);
+            if(!GuestSession){
+                Button(T("Instalar","Install"),383,138,317,71,()=>PrepareMap(map));
+                Button(T("Elegir ubicación","Choose location"),383,53,317,62,()=>Leave(()=>SectionStampTool.BeginMapPlacement(map)),true);
+            }
             Text(map.Description??"",-149,4,779,96,20,true);
             }
             Box(0,-84,1082,2,UIColor.Accent,0);
+            if(GuestSession){
+                Text(HostTools,0,-162,1020,94,22,false,UIColor.TextCategory);
+                Button(T("Atrás","Back"),0,-288,395,64,()=>MapList(),true);
+                return;
+            }
             if(zones.Count>0)
             {
                 _zoneIndex=Math.Clamp(_zoneIndex,0,zones.Count-1);
@@ -150,6 +161,11 @@ namespace SlimeCorralSpawn.CustomSlimes
             _waiting=false;
             if(_mapWork!=null){Text(T("Preparando mapa…","Preparing map…"),0,0,977,78,31);return;}
             if(_mapMsg!="")_status.text=_mapMsg;
+            if(GuestSession && (_review!=null || _publication!=null)){
+                Text(HostTools,0,0,1010,105,24);
+                Button(T("Atrás","Back"),0,-171,390,62,()=>MapList(),true);
+                return;
+            }
             if(_review!=null){MapReview();return;}
             if(_publication!=null){PublishPanel(_publication);return;}
             if(_map!=null){MapDetails(_map);return;}
@@ -162,10 +178,29 @@ namespace SlimeCorralSpawn.CustomSlimes
             var missing=zones.Where(z=>!available.Contains(z.PackageId)).DistinctBy(z=>z.PackageId)
                 .Select(z=>new AreaMapPackage{Id=z.PackageId,Name=z.Name??z.PackageId});
             var list=_maps.Result.Where(m=>!_installedOnly||installed.Contains(m.Id)).Concat(missing).ToArray();
-            Button(T("+ Capturar zona","+ Capture area"),-411,154,265,65,()=>Leave(()=>SectionStampTool.BeginCapture(true)));
+            if(GuestSession)Text(T("Solo anfitrión","Host only"),-411,154,259,60,19,false,UIColor.TextCategory);
+            else Button(T("+ Capturar zona","+ Capture area"),-411,154,265,65,()=>Leave(()=>SectionStampTool.BeginCapture(true)));
             Button(_installedOnly?T("Ver todos","Show all"):T("Instalados","Installed"),-137,154,260,65,()=>{_installedOnly=!_installedOnly;_offset=0;Render(Page.Tools);},true);
             Button(T("Carpeta Mods","Mods folder"),137,154,260,65,Marketplace.ExpansionsPanel.OpenModsFolder,true);
             Button(T("Actualizar","Refresh"),411,154,265,65,()=>MapList(),true);
+            if(list.Length==0){
+                _offset=0;
+                void GuideCard(int y,int art,string title,string body){
+                    Box(0,y,1084,194,UIColor.AccentAlternate,23);
+                    LaterArt(_panel,art,-419,y,114,114);
+                    Text(title,78,y+43,793,51,25,true);
+                    Text(body,78,y-31,793,83,20,true,UIColor.TextCategory);
+                }
+                GuideCard(-25,6,SectionName(Tab.Expansions),GuestSession?HostTools:
+                    T("Elegí + Capturar zona, marcá dos esquinas opuestas con clic izquierdo y presioná Enter.",
+                    "Choose + Capture area, left-click two opposite corners and press Enter."));
+                GuideCard(-243,2,_installedOnly?T("Instalados","Installed"):T("Carpeta Mods","Mods folder"),
+                    _installedOnly?T("Usá Ver todos para buscar una expansión que quieras instalar.",
+                    "Choose Show all to find an expansion to install."):
+                    T("Copiá la DLL de una expansión en Mods y tocá Actualizar para verla en esta lista.",
+                    "Put an expansion DLL in Mods and select Refresh to see it here."));
+                return;
+            }
             Pager(list.Length,4,-404);
             for(int i=0;i<4 && _offset*4+i<list.Length;i++)
             {

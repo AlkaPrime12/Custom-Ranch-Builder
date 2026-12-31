@@ -24,15 +24,7 @@ namespace SlimeCorralSpawn.Spawners
         public Il2Cpp.SlimeDefinition Slime;    // no-null si es un slime
     }
 
-    /// <summary>
-    /// Lee del JUEGO qué slimes y qué animales existen, con sus prefabs e iconos reales.
-    ///
-    /// Fuentes (confirmadas en el volcado del assembly, ApiCheck/garden_api_dump.txt):
-    ///   GameContext.Instance.SlimeDefinitions.Slimes → SlimeDefinition[] (cada uno ES un IdentifiableType)
-    ///   IdentifiableType.prefab  → el GameObject a instanciar
-    ///   IdentifiableType.icon    → el Sprite del icono vanilla (el mismo del inventario/Slimepedia)
-    ///   IdentifiableType.IsAnimal→ true para gallinas y demás animales
-    /// </summary>
+    /// <summary>Spawnable species for the current game's registry.</summary>
     internal static class SpawnerCatalog
     {
         private static readonly List<SpawnEntry> _slimes = new List<SpawnEntry>();   // SOLO slimes base
@@ -86,6 +78,7 @@ namespace SlimeCorralSpawn.Spawners
         /// <summary>Se reconstruye al cambiar de partida (los ScriptableObject se recargan).</summary>
         public static void Reset()
         {
+            RanchItems.Reset();
             _built = false;
             _nextBuild = 0f;
             _slimes.Clear();
@@ -128,11 +121,9 @@ namespace SlimeCorralSpawn.Spawners
             }
             catch (Exception ex) { ModEntry.LogErrorOnce("SpawnerCatalog.Slimes", ex); }
 
-            // ── ANIMALES (gallinas): no hay una lista dedicada, pero IdentifiableType.IsAnimal los marca.
-            //    Barremos los ScriptableObject cargados una única vez y filtramos por esa bandera vanilla.
             try
             {
-                var all = Resources.FindObjectsOfTypeAll<Il2Cpp.IdentifiableType>();
+                var all = RanchItems.All();
                 if (all != null)
                     for (int i = 0; i < all.Length; i++)
                     {

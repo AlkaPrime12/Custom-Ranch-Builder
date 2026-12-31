@@ -551,11 +551,15 @@ namespace SlimeCorralSpawn.CustomSlimes
             return root;
         }
 
-        private static Image Box(float x, float y, float w, float h, UIColor color, int radius = 14) =>
-            Place(new PanelUIBlueprintV01
+        private static Image Box(float x, float y, float w, float h, UIColor color, int radius = 14)
+        {
+            var image=Place(new PanelUIBlueprintV01
             {
                 Name = "Panel", Size = new(w, h), Position = new(x, y), Color = color, CornerRadius = radius
             }).GetComponent<Image>();
+            image.raycastTarget=false;
+            return image;
+        }
 
         private static TextUIBlueprintV01 Label(string title, float width, float height, int size, bool left, UIColor color) =>
             new()
@@ -589,7 +593,18 @@ namespace SlimeCorralSpawn.CustomSlimes
                 ControllerRole=ControllerRole.ShownPage,OnClick=()=>{},
                 Children=new(){Label(title,w-12,h-4,size,false,UIColor.TextButton)}
             });
-            return counter.GetComponentInChildren<TextMeshProUGUI>(true);
+            // Starlight reads ShownPage when the controller changes pages.
+            var control=counter.GetComponent<Button>();
+            if(control!=null){
+                var colors=control.colors;
+                colors.disabledColor=_theme.AccentAlternateColor;
+                colors.fadeDuration=0;
+                control.colors=colors;
+                if(control.targetGraphic!=null)control.targetGraphic.raycastTarget=false;
+            }
+            var caption=counter.GetComponentInChildren<TextMeshProUGUI>(true);
+            caption.raycastTarget=false;
+            return caption;
         }
 
         private static TextMeshProUGUI Button(string title, float x, float y, float w, float h, Action action,

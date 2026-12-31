@@ -8,7 +8,18 @@ namespace SlimeCorralSpawn.CustomSlimes
     internal static partial class WorldChart
     {
         internal const int N=1536;
-        internal const int DefaultWater=0x086789;
+        internal const int DefaultWater=0x087da2;
+        // Lift the midtones once when baking land. Keep the transparent sea,
+        // authored black and peak highlights intact.
+        static readonly byte[] daylight=BuildDaylight();
+        static byte[] BuildDaylight(){
+            var table=new byte[256];
+            for(int i=0;i<table.Length;i++)
+                table[i]=(byte)MathF.Round(i+.38f*i*(255-i)/255f);
+            return table;
+        }
+        internal static int Daylight(int rgb)=>
+            daylight[(rgb>>16)&255]<<16 | daylight[(rgb>>8)&255]<<8 | daylight[rgb&255];
         internal readonly record struct Footprint(float X,float Z,float W,float D,float Angle,int Color,bool Round,int Layer)
         {
             internal string Source {get;init;}=null;
@@ -62,7 +73,7 @@ namespace SlimeCorralSpawn.CustomSlimes
         static int[] Raster(List<Footprint> shapes,float width,float height,Climate sky,bool overlay,int N,bool shoreline=true){
             int sea=sky.Water==0?DefaultWater:sky.Water;
             float wet=Math.Clamp(sky.Strength/100f,0,1);
-            sea=Blend(sea,sky.Rain<0?0x263855:sky.Rain,wet*.42f);
+            sea=Blend(sea,sky.Rain<0?0x263855:sky.Rain,wet*.22f);
 
             int cloud=Blend(sky.Clouds==0?0xe3f1f8:sky.Clouds,0x495677,wet*.63f);
             int[] banks={sea,Blend(sea,cloud,.35f),Blend(sea,cloud,.6f),Blend(cloud,0x617296,.31f),Blend(cloud,0x90a3bc,.21f),cloud};
@@ -322,8 +333,8 @@ namespace SlimeCorralSpawn.CustomSlimes
                     float patch=noise[x]*.0012f+noise[y]*.0008f+noise[(x/2+y)%N]*.001f;
                     color=Blend(color,patch>0?0xfffac2:shade,Math.Abs(patch));
                     float border=1-Math.Min(1,inset[k]/30f);
-                    shadow+=.37f*border*border;
-                    if(inset[k]==0)rim=.32f;
+                    shadow+=.23f*border*border;
+                    if(inset[k]==0)rim=.22f;
                     float ledge=Math.Max(Math.Max(Rise(-1),Rise(1)),Math.Max(Rise(N),Rise(-N)));
                     shadow+=.14f*Math.Clamp((ledge-.18f)*1.8f,0,1);
                 }
@@ -338,7 +349,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                     float wash=inner*inner*(3-2*inner);
                     color=Blend(color,0xf7f5ff,ridges[k]?.08f*wash:.38f*wash);
                     float border=1-Math.Min(1,inset[k]/59f);
-                    shadow+=.38f*border*border;
+                    shadow+=.24f*border*border;
                     if(border>0){
                         int corners=0;
                         if(!stone[k-5] || !stone[k+5])corners++;
@@ -351,13 +362,13 @@ namespace SlimeCorralSpawn.CustomSlimes
                     float fold=Rise(1)+Rise(-1)+Rise(N)+Rise(-N);
                     if(fold>.26f && !ridges[k])rim=Math.Max(rim,.31f);
                     if(fold<-.24f && !ridges[k])light=.11f;
-                    if(edge)color=Blend(color,0x8079a2,.25f);
+                    if(edge)color=Blend(color,0xa8a1cd,.45f);
                 }
                 if(plants[k]!=0 && ground[k]!=0)color=Blend(ground[k],color,plants[k]==1?.63f:.89f);
                 if(edge)rim=rock?.54f:grass[k]?.52f:.34f;
                 else if(Water(k+2*N) || Water(k-2))light+=.1f;
                 else if(Water(k-2*N) || Water(k+2))rim=Math.Max(rim,.16f);
-                pixels[k]=Blend(Blend(color,0xfff4ed,light),shade,Math.Min(.62f,rim+shadow));
+                pixels[k]=Daylight(Blend(Blend(color,0xfff4ed,light),shade,Math.Min(.44f,rim+shadow)));
                 if(overlay&&plants[k]!=0&&ground[k]==0)pixels[k]|=(plants[k]==1?142:209)<<24;
             }
             // Light antialiasing, without pulling transparent black into coastlines.

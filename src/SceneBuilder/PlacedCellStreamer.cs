@@ -32,11 +32,31 @@ namespace SlimeCorralSpawn.SceneBuilder
         private static readonly Queue<PlacedSceneModel> _work = new Queue<PlacedSceneModel>();
         private static Vector3 _player;
         private static bool _hasPlayer;
+        private static int _probeFrame = -1;
+        private static bool _probeFound;
         private static Vector3 _destination;
         private static float _destinationUntil;
         private static float _destinationRadius;
         private static float _nextRebuild = -999f;
         private static int _scanCursor, _scanEnd;
+        private static int _phase = 2;
+        private static float _phaseAt;
+
+        internal static void ResumeRestoration()
+        {
+            if (_hasPlayer && !HasActiveDestination && !SaveData.RanchNetwork.AwaitingInitialState)
+                TerrainLandingGuard.BeginArrival(_player);
+            _phase = 1;
+            _phaseAt = Time.realtimeSinceStartup + 1.5f;
+            SceneBuilderManager.RequestSpawnRebuild();
+        }
+
+        internal static bool NearArrival(Vector3 position, bool terrain, float scale = 1f)
+        {
+            if (!TryAnchor(out var origin)) return false;
+            float radius = RestorePolicy.Reach((int)PerformanceMode.Current, terrain, scale, 0);
+            return FlatDistanceSquared(position, origin) <= radius * radius;
+        }
 
         public static int DehydratedCount => _dehydrated.Count;
 
@@ -94,25 +114,20 @@ namespace SlimeCorralSpawn.SceneBuilder
             (ConsumableCatalog.IsConsumableZone(p.Zone) || IsWalkable(p) ||
              Spawners.SpawnerManager.NearPeer(p.Position, 88f, true));
 
-        internal static bool StaticExpansion(PlacedSceneModel p) =>
-            p.UniqueId?.StartsWith("area_scene_",StringComparison.Ordinal)==true &&
-            !ConsumableCatalog.IsConsumableZone(p.Zone);
-
         internal static bool ShouldHydrate(PlacedSceneModel p)
         {
             if (p == null) return false;
             if (!CustomSlimes.OceanWorlds.Allows(p.Position)) return NeededByPeer(p);
-            // Capture free placements on the active map before distance culling.
-            // Never instantiate other worlds or run distant harvesters just for the map.
-            if(CustomSlimes.ChartStartup.Active && !ConsumableCatalog.IsConsumableZone(p.Zone))return true;
-            if (!Enabled || IsDestination(p.Position) || CustomSlimes.WorldPortals.Previewing(p.Position))return true;
-            if(StaticExpansion(p) || IsWalkable(p))return true;
-            if (NeededByPeer(p)) return true;
+            if (IsDestination(p.Position) || CustomSlimes.WorldPortals.Previewing(p.Position) || NeededByPeer(p)) return true;
+            int phase = CustomSlimes.ChartStartup.Active ? 0 : _phase;
+            bool crop = ConsumableCatalog.IsConsumableZone(p.Zone);
+            if (phase == 2 && (!Enabled || !crop)) return true;
             if (!TryAnchor(out Vector3 origin)) return false;
             float dist=FlatDistanceSquared(p.Position,origin);
-            if(dist<=96f*96f)return true;
-            if(ConsumableCatalog.IsConsumableZone(p.Zone))return dist<=HydrateDist*HydrateDist;
-            return false;
+            if (crop && phase != 0) return !Enabled || dist <= HydrateDist * HydrateDist;
+            var scale = Math.Max(Math.Abs(p.ScaleMul.x), Math.Abs(p.ScaleMul.z));
+            float radius = RestorePolicy.Reach((int)PerformanceMode.Current, !crop && IsWalkable(p), scale, phase);
+            return dist <= radius * radius;
         }
 
         // Park only static builds. Keep their renderer, finish and collider registrations intact.
@@ -169,7 +184,10 @@ namespace SlimeCorralSpawn.SceneBuilder
         {
             origin = _player;
             if (_hasPlayer) return true;
-            return ResolvePlayerPosition(out origin, requestRebuild: false);
+            int frame = Time.frameCount;
+            if (_probeFrame == frame) return _probeFound;
+            _probeFrame = frame;
+            return _probeFound = ResolvePlayerPosition(out origin, requestRebuild: false);
         }
 
         private static bool ResolvePlayerPosition(out Vector3 pos, bool requestRebuild = true)
@@ -226,6 +244,13 @@ namespace SlimeCorralSpawn.SceneBuilder
         {
             try
             {
+                if (_phase == 1 && !CustomSlimes.ChartStartup.Active && Time.timeScale > 0 &&
+                    Time.realtimeSinceStartup >= _phaseAt && !SaveData.RanchNetwork.AwaitingInitialState &&
+                    (SceneBuilderManager.PendingSpawns == 0 || Time.realtimeSinceStartup >= _phaseAt + 5f))
+                {
+                    _phase = 2;
+                    SceneBuilderManager.RequestSpawnRebuild();
+                }
                 if (_destinationUntil > 0 && !HasActiveDestination)
                 {
                     _destinationUntil = 0;
@@ -303,6 +328,10 @@ namespace SlimeCorralSpawn.SceneBuilder
             _dehydrated.Clear();parked.Clear();parkedChecks.Clear();wake.Clear();checkParked=0;
             _work.Clear();
             _hasPlayer = false;
+            _probeFrame = -1;
+            _probeFound = false;
+            _phase = 2;
+            _lastRequest = default;
             _destinationUntil = 0f;
             _nextRebuild = 0f;
             _scanCursor = _scanEnd = 0;

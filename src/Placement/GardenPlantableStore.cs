@@ -327,7 +327,7 @@ namespace SlimeCorralSpawn.Placement
             catch { }
             try
             {
-                var all = Resources.FindObjectsOfTypeAll<Il2Cpp.IdentifiableType>();
+                var all = RanchItems.All();
                 if (all != null)
                     foreach (var it in all)
                     {
@@ -340,13 +340,18 @@ namespace SlimeCorralSpawn.Placement
             return null;
         }
 
+        private static float nextGroupLookup;
         private static Il2Cpp.IdentifiableTypeGroup ResolveGroup()
         {
             if (_group != null) return _group;
             if (string.IsNullOrEmpty(_fruitGroup)) return null;
+            if (Time.realtimeSinceStartup < nextGroupLookup) return null;
+            nextGroupLookup = Time.realtimeSinceStartup + 3f;
             try
             {
-                var all = Resources.FindObjectsOfTypeAll<Il2Cpp.IdentifiableTypeGroup>();
+                var group = Starlight.Prism.Lib.Groups.Find(_fruitGroup);
+                if (group != null) return _group = group;
+                var all = Starlight.Utils.LookupEUtil.allIdentifiableTypeGroups.Values;
                 if (all != null)
                     foreach (var g in all)
                     {
@@ -361,7 +366,15 @@ namespace SlimeCorralSpawn.Placement
                         catch { }
                     }
             }
-            catch { }
+            catch (Exception ex) { ModEntry.LogErrorOnce("Garden.PrismGroup", ex); }
+            // Older saves may use a reference ID before Prism has a named group.
+            try
+            {
+                foreach (var group in Resources.FindObjectsOfTypeAll<Il2Cpp.IdentifiableTypeGroup>())
+                    if (group != null && string.Equals(TypeKey(group), _fruitGroup, StringComparison.OrdinalIgnoreCase))
+                        return _group = group;
+            }
+            catch (Exception ex) { ModEntry.LogErrorOnce("Garden.LoadedGroup", ex); }
             return null;
         }
 

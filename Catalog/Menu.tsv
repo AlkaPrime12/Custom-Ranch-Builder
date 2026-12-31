@@ -595,3 +595,13 @@ Veggie	蔬菜	Овощи	Légumes	Vegetais
 Meat	肉类	Мясо	Viande	Carne
 Nectar	花蜜	Нектар	Nectar	Néctar
 Glow	发光	Свечение	Lueur	Brilho
+Expansions	扩展	Расширения	Extensions	Expansões
+Capture and install	捕捉与安装	Создание и установка	Créer et installer	Capturar e instalar
+The host manages expansions and save files.	房主管理扩展和存档。	Расширениями и сохранениями управляет хост.	L’hôte gère les extensions et les sauvegardes.	O anfitrião gerencia as expansões e os arquivos salvos.
+Choose + Capture area, left-click two opposite corners and press Enter.	选择「+ 捕捉区域」，用鼠标左键点击两个对角，再按 Enter。	Выберите «+ Выделить область», щёлкните левой кнопкой по двум противоположным углам и нажмите Enter.	Choisissez « + Capturer la zone », cliquez sur deux coins opposés avec le bouton gauche et appuyez sur Entrée.	Escolha + Capturar área, clique com o botão esquerdo em dois cantos opostos e pressione Enter.
+Choose Show all to find an expansion to install.	选择「显示全部」查找可安装的扩展。	Выберите «Показать все», чтобы найти расширение для установки.	Choisissez « Tout afficher » pour trouver une extension à installer.	Escolha Mostrar tudo para encontrar uma expansão para instalar.
+Put an expansion DLL in Mods and select Refresh to see it here.	将扩展 DLL 放入 Mods 文件夹，然后选择「刷新」。	Поместите DLL расширения в папку Mods и нажмите «Обновить».	Placez la DLL de l’extension dans Mods et cliquez sur « Actualiser ».	Coloque a DLL da expansão em Mods e selecione Atualizar.
+Buy a plot and place it on the ranch to move or upgrade it here.	先购买并放置地块，再在这里移动或升级地块。	Купите участок и разместите его на ранчо. Здесь его можно переместить или улучшить.	Achetez une parcelle et placez-la au ranch pour la déplacer ou l’améliorer ici.	Compre um lote e coloque-o no rancho para movê-lo ou melhorá-lo aqui.
+Capture a build and give it a name to place another copy later.	捕捉建筑并为它命名，即可在其他位置放置副本。	Выделите постройку и дайте ей имя, чтобы потом разместить её копию.	Capturez une construction et donnez-lui un nom pour en placer une copie plus tard.	Capture uma construção e dê um nome a ela para colocar outra cópia depois.
+On arrival · Terrain {0} m   /   Objects {1} m   ·   The rest loads as you play.	进入时 · 地形 {0} 米 / 物体 {1} 米 · 其余内容在游戏中加载。	При входе · Рельеф {0} м / Объекты {1} м · Остальное загрузится во время игры.	À l’arrivée · Terrain {0} m / Objets {1} m · Le reste se charge en jeu.	Ao entrar · Terreno {0} m / Objetos {1} m · O restante carrega durante o jogo.
+Make a backup before merging builds or replacing your current one.	合并建筑或替换当前建筑前请先备份。	Сделайте резервную копию перед объединением или заменой построек.	Créez une sauvegarde avant de fusionner ou de remplacer vos constructions.	Faça um backup antes de combinar ou substituir suas construções.

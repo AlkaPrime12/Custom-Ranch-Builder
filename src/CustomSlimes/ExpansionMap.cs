@@ -151,8 +151,11 @@ namespace SlimeCorralSpawn.CustomSlimes
                 }
             }
             if(screen._viewModel!=null)PositionRanchPlots(active,screen._viewModel._worldRect);
+            bool surveyed=false;
             foreach(var layer in expansions){
-                if(layer.pieces!=null && layer.jobs.FinishSlice()){
+                if(layer.pieces!=null && !surveyed){
+                    surveyed=true;
+                    if(!layer.jobs.FinishSlice(650))continue;
                     var parts=layer.pieces;
                     layer.pieces=null;
                     layer.signature=Signature(parts);

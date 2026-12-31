@@ -18,6 +18,9 @@ namespace SlimeCorralSpawn.SaveData
         public bool Full {get;set;}
         public Dictionary<string,string> Rows {get;set;}=new();
         internal const int Slice=16000, MaxParts=2048;
+        // Host snapshots contain only strings. No Unity or transport calls run on the worker.
+        internal System.Threading.Tasks.Task<string[]> SplitSnapshot() =>
+            System.Threading.Tasks.Task.Run(() => Split(MaxParts));
         internal static Dictionary<string,string> Diff(Dictionary<string,string> prior,Dictionary<string,string> next){
             var rows=new Dictionary<string,string>();
             foreach(var item in next)
