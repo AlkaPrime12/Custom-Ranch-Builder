@@ -24,7 +24,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                 return value;
             }
             stamp=Add(Add(Add(stamp,p.Color),p.Cap),(int)p.Style);
-            stamp=Add(stamp,(p.SnowTop?1:0)|(p.Cover?2:0)|(p.Stone?4:0)|(p.Crystal?8:0)|(p.Floor?16:0)|(p.Thin?32:0));
+            stamp=Add(stamp,(p.SnowTop?1:0)|(p.Cover?2:0)|(p.Stone?4:0)|(p.Crystal?8:0)|(p.Floor?16:0)|(p.Thin?32:0)|(p.Meadow?64:0));
             return Pattern(Pattern(stamp,p.Pattern),p.TopPattern);
         }
         static Dictionary<int,(float y,int color)> BestSheet(List<Footprint> group,float w,float h,int n,
@@ -74,7 +74,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             try{
                 using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
                 float[] meta={width,height,n,p.X,p.Z,p.W,p.D,p.Angle,p.Color,p.Cap,p.Depth,p.Elevation,p.Sea,
-                    p.Stone?1:0,p.Tree?1:0,p.Round?1:0,p.Points?.Length??0,p.Bush?1:0,p.Crown,8,p.Floor?1:0,p.Crystal?1:0,p.Hill?1:0,(int)p.Style};
+                    p.Stone?1:0,p.Tree?1:0,p.Round?1:0,p.Points?.Length??0,p.Bush?1:0,p.Crown,p.Meadow?9:8,p.Floor?1:0,p.Crystal?1:0,p.Hill?1:0,(int)p.Style};
                 hash.AppendData(MemoryMarshal.AsBytes(meta.AsSpan()));
                 if(p.Points!=null)hash.AppendData(MemoryMarshal.AsBytes(p.Points.AsSpan()));
                 if(p.Indices!=null)hash.AppendData(MemoryMarshal.AsBytes(p.Indices.AsSpan()));

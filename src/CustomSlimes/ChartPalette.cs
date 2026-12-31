@@ -1,4 +1,5 @@
 using System;
+using SlimeCorralSpawn.SceneBuilder;
 
 namespace SlimeCorralSpawn.CustomSlimes
 {
@@ -100,6 +101,33 @@ namespace SlimeCorralSpawn.CustomSlimes
                 Surface.CoolRock=>Blend(0x658acb,b>r?sample:0xa2b9de,.36f),
                 _=>sample
             };
+        }
+
+        // Hill overlays are often grey masks over a separate meadow ramp.
+        internal static int MeadowTone(int biome,int sample){
+            int r=sample>>16&255,g=sample>>8&255,b=sample&255;
+            if(g<72 || g-r<24 || b>g+12)return biome;
+            return Blend(biome,sample,.58f);
+        }
+
+        // SceneFinish grades the albedo and the shader ramp separately. Applying
+        // full lightness to both clips every mineral tint at either slider end.
+        internal static int MineralTone(int sample,int pigment,ToneShift shift,bool summit){
+            int r=sample>>16&255,g=sample>>8&255,b=sample&255;
+            if(Math.Max(r,Math.Max(g,b))-Math.Min(r,Math.Min(g,b))<18)
+                sample=Blend(sample,pigment,.72f);
+            int ramp=(shift with{Lightness=0}).Rgb(sample);
+            if(shift.Lightness==0)return ramp;
+            int albedo=shift.Rgb(sample);
+            return Blend(ramp,albedo,summit?.12f:shift.Lightness>0?.68f:.24f);
+        }
+
+        internal static int[] MineralPattern(int[] original,int pigment,ToneShift shift,bool summit){
+            if(original==null)return null;
+            // A source texture may also be in use by an unpainted placement.
+            var samples=new int[original.Length];
+            for(int i=0;i<samples.Length;i++)samples[i]=MineralTone(original[i],pigment,shift,summit);
+            return samples;
         }
 
         // A warm secondary tint is common on two-tone rock shaders. Prefer

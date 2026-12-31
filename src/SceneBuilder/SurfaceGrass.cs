@@ -322,6 +322,20 @@ namespace SlimeCorralSpawn.SceneBuilder
                 foreach (string name in new[] { "_TopperRamp", "_TopOverlayDetailMask", "_EnableVertexColorMasking" })
                     if (floor.HasProperty(name) && material.HasProperty(name)) material.SetFloat(name, floor.GetFloat(name));
             }
+            else if (_mesh != blades)
+            {
+                // An unpainted floor has no overlay to replace the donor biome's
+                // blue grass. Retint only the cloned pass, keeping ramp intensity.
+                foreach (var name in Ramps)
+                {
+                    if (name == "_TopRampUpperLower" || !material.HasProperty(name)) continue;
+                    var c = material.GetVector(name);
+                    if (c.z <= c.y && c.y > c.x) continue;
+                    float luma = .2126f*c.x + .7152f*c.y + .0722f*c.z;
+                    if (!(luma > 0f)) continue;
+                    material.SetVector(name, new Vector4(.52f*luma, 1.19f*luma, .53f*luma, c.w));
+                }
+            }
             return Layers[key] = new Layer { Grass = material, Mesh = _mesh };
         }
 

@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/images/custom-ranch-builder-logo.png" alt="Custom Ranch Builder" width="560"></p>
 
 <h1 align="center">Custom Ranch Builder 2.4.0</h1>
-<p align="center"><b>Slime Rancher 2</b> &nbsp; · &nbsp; <a href="https://github.com/ThatFinn/Starlight">Starlight</a> × <a href="https://github.com/pyeight/SlimeRancher2Multiplayer">Ranching Together</a></p>
+<p align="center"><b>Slime Rancher 2</b> &nbsp; · &nbsp; <a href="https://github.com/ThatFinn/Starlight"><b>Starlight</b></a> × <a href="https://github.com/pyeight/SlimeRancher2Multiplayer"><b>Ranching Together</b></a></p>
 
 ![Custom Ranch Builder 2.4.0 with Starlight and Ranching Together](docs/images/custom-ranch-builder-2.4.0.jpg)
 
@@ -11,8 +11,13 @@ Build a seaside ranch, turn a patch of the Rainbow Fields into a new trail, or p
 
 ## Install
 
+| Project | When to install it |
+| --- | --- |
+| **[Starlight ↗](https://github.com/ThatFinn/Starlight)** | Required for solo play and co-op. Use Starlight 5 with Prism. |
+| **[Ranching Together ↗](https://github.com/pyeight/SlimeRancher2Multiplayer)** | Install on the host and every guest PC for co-op. |
+
 1. Install MelonLoader 0.7.5 for Slime Rancher 2 and run the game once.
-2. Install [Starlight 5 with Prism](https://github.com/ThatFinn/Starlight). For co-op, install [Ranching Together](https://github.com/pyeight/SlimeRancher2Multiplayer) on each PC.
+2. Follow the installation instructions for each project you need above.
 3. With the game closed, put one copy of `CustomRanchBuilder.dll` in the game's `Mods` folder. Replace the old copy when updating.
 4. Load your save and press **F5** or click **both sticks** on a controller. Open **Settings → Files → Backup** before replacing an existing build.
 
@@ -136,7 +141,7 @@ Use **Phases · dialogue · co-op** to connect steps, set prerequisites, add a t
 
 Press **M** to see your builds. Expansions and loose scenery appear on the main map. A studio has its own chart with terrain, vegetation, water and lava. Look for plots, Gordos, treasure pods, intercoms and other players in the same world.
 
-In **2.4.0**, lighter midtones keep stone and grass visible in shadow. The shore follows the water, including where two expansions meet. The map reuses finished sections and groups scenery updates while a build loads.
+In **2.4.0**, grassy hilltops keep their biome colors and painted rocks show the color of the summit separately from the sides. The shore follows the water, including where two expansions meet. The map reuses finished sections and groups scenery updates while a build loads.
 
 <!-- ![Custom world map and markers](docs/images/map.jpg) -->
 
@@ -144,7 +149,7 @@ In **2.4.0**, lighter midtones keep stone and grass visible in shadow. The shore
 
 Use the same mod versions and world or expansion DLLs on each PC. The host places portals, manages plots and saves the ranch. Each player keeps their own camera and favorites. The host can lock guest editing in **Settings → Network**.
 
-If a build looks out of date, a guest can choose **Request ranch snapshot** or the host can choose **Resend ranch**. Starlight handles shared save data and multiplayer messages. Prism registers custom species and their products.
+If a build looks out of date, a guest can choose **Request ranch snapshot** or the host can choose **Resend ranch**. [Starlight](https://github.com/ThatFinn/Starlight) handles shared save data and messages in [Ranching Together](https://github.com/pyeight/SlimeRancher2Multiplayer) sessions. Prism registers custom species and their products.
 
 <!-- ![Ranching Together session and guest permissions](docs/images/network.jpg) -->
 

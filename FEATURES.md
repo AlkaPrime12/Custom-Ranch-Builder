@@ -1,5 +1,7 @@
 # Controls and settings · 2.4.0
 
+**Required** · [Starlight](https://github.com/ThatFinn/Starlight) &nbsp; **Co-op** · [Ranching Together](https://github.com/pyeight/SlimeRancher2Multiplayer)
+
 [Worlds](README.md#worlds) · [Expansions](README.md#expansions) · [Scene Tool](README.md#scene-tool) · [Missions](README.md#missions) · [Co-op](README.md#co-op)
 
 ## Controls

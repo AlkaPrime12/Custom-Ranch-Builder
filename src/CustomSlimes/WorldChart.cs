@@ -31,6 +31,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             internal float[] UV {get;init;}=null;
             internal Surface Style {get;init;}=Surface.Normal;
             internal bool SnowTop {get;init;}=false;
+            internal bool Meadow {get;init;}=false;
             internal bool Thin {get;init;}=false;
             internal float[] Points {get;init;}=null;
             internal int[] Indices {get;init;}=null;
@@ -226,7 +227,8 @@ namespace SlimeCorralSpawn.CustomSlimes
                                 }
                                 int texel=pattern[((int)MathF.Floor(tz*16)&15)*16+((int)MathF.Floor(tx*16)&15)];
                                 float ink=p.Style!=Surface.Normal?.045f:turf?.115f:p.Stone?.16f:p.Tree?.1f:.35f;
-                                if(p.Stone && !turf){
+                                if(flat && p.Meadow)ink=.095f;
+                                else if(p.Stone && !turf){
                                     int tr=texel>>16,tg=texel>>8&255,tb=texel&255;
                                     // Preserve bright stone and saturated mineral veins at their UV coordinates.
                                     bool jade=tg>tr+15 && tg>=tb-9 && tg>60;

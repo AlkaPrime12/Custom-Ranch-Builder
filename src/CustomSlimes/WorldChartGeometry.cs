@@ -71,7 +71,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             key.Contains("aurora")?0x646ac2:pine?0x468ba6:key.Contains("palm")?0x5fa989:
             key.Contains("bonsai")?0x478b80:key.Contains("bush")?0x69ad85:0x3a9484;
         static readonly string[] surfaceColors={"_LeafColor","_LeavesColor","_FoliageColor","_RockColor","_StoneColor","_CrystalColor","_BaseColor","_Color","_TintColor","_MainColor","_ColorA"};
-        static readonly string[] topColors={"_TopColor","_ColorTop","_TopTint","_TopBaseColor","_TopOverlayColor","_GrassColor","_GrassTint","_GroundColor","_MossColor"};
+        static readonly string[] topColors={"_TopColor","_ColorTop","_TopTint","_TopBaseColor","_TopOverlayColor","_GrassColor","_GrassTint","_GroundColor","_MossColor","_TopRampUpperColor","_TopRampLowerColor"};
         static readonly string[] topMaps={"_TopBaseColorMap","_TopAlbedo","_TopAlbedoMap","_TopTex","_TopTexture","_TopDiffuse","_TopBaseMap","_TopOverlay","_GrassMap","_GrassTex"};
         static int SurfaceColor(Material mat,int fallback,int[] samples,bool cap=false,bool iceTree=false){
             if(!mat)return fallback;
@@ -184,6 +184,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             int start=result.Count;
             int r=-1;
             string model=(live.Key??"").ToLowerInvariant();
+            var grading=SceneFinish.ToneOf(live.Finish);
             bool iceTree=stamp.Tree&&WorldChart.IceCrown(model)&&string.IsNullOrEmpty(live.Finish);
             foreach(var renderer in root.GetComponentsInChildren<Renderer>(true)){
                 var skin=renderer.TryCast<SkinnedMeshRenderer>();
@@ -269,12 +270,13 @@ namespace SlimeCorralSpawn.CustomSlimes
                         if(tint>0)cap=Math.Max(1,tint-1);
                         else{
                             topPattern=ChartPattern(material,true);
-                            int fallback=turf?color:meadow;
-                            cap=WorldChart.NaturalColor(fallback,SurfaceColor(material,fallback,topPattern,true),false,false,true);
+                            int fallback=turf?WorldChart.MeadowTone(meadow,color):meadow;
+                            int sample=SurfaceColor(material,fallback,topPattern,true);
+                            cap=WorldChart.MeadowTone(meadow,sample);
                         }
                     }
                     // An exposed summit can have a separate albedo without any vegetation.
-                    if(stamp.Stone && !sand && tint==0 && !turf && !snowTop && !crystal &&
+                    if(stamp.Stone && !sand && tint==0 && !grassyTop && !snowTop && !crystal &&
                        (style==WorldChart.Surface.Normal||style==WorldChart.Surface.CoolRock)){
                         topPattern??=ChartPattern(material,true);
                         if(topPattern!=null)cap=SurfaceColor(material,cap!=0?cap:color,topPattern,true);
@@ -288,13 +290,20 @@ namespace SlimeCorralSpawn.CustomSlimes
                         }
                     }
                     if(stamp.Glow==2)color=0xff692e;
-                    var grading=SceneFinish.ToneOf(live.Finish);
-                    if(grading!=default){
+                    if(grading!=default && stamp.Stone && tint==0 && !grassyTop && !snowTop && !crystal &&
+                       !bark && !leaves && (style==WorldChart.Surface.Normal || style==WorldChart.Surface.CoolRock)){
+                        int pigment=WorldChart.RockAlbedo(basis,pattern);
+                        int upper=cap!=0?cap:color;
+                        color=WorldChart.MineralTone(color,pigment,grading,false);
+                        cap=WorldChart.MineralTone(upper,pigment,grading,true);
+                        topPattern=WorldChart.MineralPattern(topPattern??pattern,pigment,grading,true);
+                        pattern=WorldChart.MineralPattern(pattern,pigment,grading,false);
+                    }else if(grading!=default){
                         color=grading.Rgb(color);
                         if(cap!=0)cap=Math.Max(1,grading.Rgb(cap));
                     }
                     result.Add(stamp with{Points=points,Indices=indices,Color=color,Cap=cap,Crystal=crystal,Fine=true,Native=!live.BuiltFromDisk,
-                        Style=style,Pattern=pattern,TopPattern=topPattern,UV=mapping,SnowTop=snowTop,
+                        Style=style,Pattern=pattern,TopPattern=topPattern,UV=mapping,SnowTop=snowTop,Meadow=grassyTop&&!snowTop&&tint==0,
                         Tree=stamp.Tree||leaves&&!stamp.Bush,Bush=stamp.Bush,Stone=stamp.Stone&&!leaves&&!crystal&&!bark&&!turf&&!sand,
                         Floor=stamp.Floor||sand,Hill=stamp.Hill&&!sand});
                 }
@@ -320,7 +329,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                     }
                     if(turf && grassTint==0){
                         int basis=WorldChart.BiomeColor(live.Zone,mat.name,true);
-                        grassTint=WorldChart.NaturalColor(basis,SurfaceColor(mat,basis,ChartPattern(mat)),false,false,true)+1;
+                        grassTint=WorldChart.MeadowTone(basis,SurfaceColor(mat,basis,ChartPattern(mat)))+1;
                     }else if(!turf && sideTint==0 && (stamp.Stone || stamp.Crystal || iceTree)){
                         int basis=stamp.Stone?WorldChart.BiomeColor(live.Zone,mat.name,false):stamp.Color;
                         sideTint=WorldChart.NaturalColor(basis,SurfaceColor(mat,basis,ChartPattern(mat),false,iceTree),iceTree,stamp.Crystal,false)+1;
@@ -329,6 +338,12 @@ namespace SlimeCorralSpawn.CustomSlimes
             }
             stamp=stamp with{Color=WorldChart.Sandy(stamp.Style)&&live.TintRgb>0&&!model.Contains("rocklayered")?live.TintRgb-1:WorldChart.SurfaceTint(stamp.Style,sideTint>0?sideTint-1:stamp.Color),
                 Cap=stamp.Style!=WorldChart.Surface.Normal?0:grassTint>0?grassTint-1:stamp.Cap};
+            if(grading!=default && stamp.Stone && live.TintRgb==0 && stamp.Cap==0 &&
+                (stamp.Style==WorldChart.Surface.Normal || stamp.Style==WorldChart.Surface.CoolRock)){
+                int pigment=WorldChart.BiomeColor(live.Zone,model,false);
+                stamp=stamp with{Color=WorldChart.MineralTone(stamp.Color,pigment,grading,false),
+                    Cap=WorldChart.MineralTone(stamp.Color,pigment,grading,true)};
+            }
             if(retrySurvey)return false;
             foreach(var c in root.GetComponentsInChildren<Collider>()){
                 if(!c.enabled || c.isTrigger || casts<64)continue;
