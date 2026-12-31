@@ -16,6 +16,7 @@ namespace SlimeCorralSpawn
         internal static void Reset()
         {
             snapshot = null;
+            CustomSlimes.ModelLabels.Clear();
             retry = 0;
             Plots.ContentPersistence.ClearCache();
             CustomSlimes.MissionItems.ClearSpeakers();

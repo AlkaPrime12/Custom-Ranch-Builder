@@ -38,7 +38,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             if(pod==null){
                 foreach(var source in Resources.FindObjectsOfTypeAll<Il2Cpp.TreasurePod>()){
                     if(source==null)continue;
-                    pod=MissionStations.Visual(source.transform);
+                    pod=MissionStations.Visual(source.transform,true);
                     if(pod!=null)break;
                 }
             }
@@ -92,7 +92,8 @@ namespace SlimeCorralSpawn.CustomSlimes
         internal static void Reset(){
             foreach(var v in live.Values)if(v.Root!=null)Object.Destroy(v.Root);
             live.Clear();near=armed=slot=null;retry=errorUntil=0;
-            if(pod!=null)Object.Destroy(pod);
+            pending=null;rewards.Clear();
+            MissionStations.ReleaseShell(pod);
             pod=null;
         }
         internal static void Tick(){
@@ -122,7 +123,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                     catch(Exception ex){retry=Time.unscaledTime+4;ModEntry.LogErrorOnce("Encounter.Spawn",ex);continue;}
                 }
                 if(e.Gordo==null){
-                    if(d<best){near=e.Id;best=d;}
+                    if(d<best && e!=pending){near=e.Id;best=d;}
                     continue;
                 }
                 if(o.Eat==null || o.Eat.GordoModel==null)continue;
@@ -164,34 +165,62 @@ namespace SlimeCorralSpawn.CustomSlimes
             var player=Multiplayer.Caller.Object;
             if(player!=null)Open(id,player.transform.position);
         }
-        static readonly HashSet<string> opening=new();
+        static Encounter pending;
+        static readonly Queue<(Il2Cpp.IdentifiableType type,int end)> rewards=new();
         static void Open(string id,Vector3 player){
             var e=ModDataManager.GetCurrentData()?.Encounters.Find(x=>x.Id==id);
-            if(Guest || e==null || !e.Valid() || e.Gordo!=null || e.Done || !((At(e)-player).sqrMagnitude<=16) ||
-                !Inside(e,MissionRegions.At(player)) || !e.Available(MissionRegions.At(At(e))) || !opening.Add(id))return;
+            if(Guest || pending!=null || slot!=ModDataManager.CurrentSlotId || e==null || !e.Valid() ||
+                e.Gordo!=null || e.Done || !((At(e)-player).sqrMagnitude<=16) ||
+                !Inside(e,MissionRegions.At(player)) || !e.Available(MissionRegions.At(At(e))))return;
+            pending=e;
             try{
-                var item=e.Item==null?null:MissionItems.Resolve(e.Item);
-                if(e.Item!=null && (item==null || item.prefab==null || item.IsPlayer ||
-                    !MissionItems.Catalog().Exists(c=>c.Id==e.Item)))throw new InvalidOperationException("Objeto no disponible");
-                if(e.Blueprint!=null){
-                    var def=Gadgets.GadgetFactory.FindById(e.Blueprint)?.Def;
+                var catalog=MissionItems.Catalog();
+                int end=0;
+                foreach(var (key,count) in e.Rewards()){
+                    end+=count;
+                    if(e.Dispensed>=end)continue;
+                    var item=MissionItems.Resolve(key);
+                    if(item==null || item.prefab==null || item.IsPlayer || !catalog.Exists(c=>c.Id==key))
+                        throw new InvalidOperationException("Unavailable pod item "+key);
+                    rewards.Enqueue((item,end));
+                }
+                foreach(string plan in e.Plans()){
+                    var def=Gadgets.GadgetFactory.FindById(plan)?.Def;
                     var director=Il2Cpp.SceneContext.Instance?.GadgetDirector;
                     if(def==null || director==null || (!director.HasBlueprint(def) && !director.AddBlueprint(def,true)))
-                        throw new InvalidOperationException("Plano no disponible");
+                        throw new InvalidOperationException("Unavailable blueprint "+plan);
                 }
-                while(e.Item!=null && e.Dispensed<e.Amount){
+                if(id==near)near=null;
+            }catch(Exception ex){FinishPod(ex);}
+        }
+        internal static void Dispense(){
+            var e=pending;
+            if(e==null || Time.timeScale<=0)return;
+            if(Guest || slot!=ModDataManager.CurrentSlotId || e.Done ||
+                ModDataManager.GetCurrentData()?.Encounters.Contains(e)!=true){
+                pending=null;rewards.Clear();return;
+            }
+            try{
+                double deadline=Time.realtimeSinceStartupAsDouble+.0015;
+                for(int i=0;i<4 && rewards.TryPeek(out var reward);i++){
                     float a=e.Dispensed*2.4f;
-                    var pos=At(e)+new Vector3(Mathf.Cos(a)*.84f,1.55f+.25f*(e.Dispensed/5),Mathf.Sin(a)*.84f);
-                    var go=SpawnEUtil.SpawnActor(item,pos,Quaternion.identity);
-                    if(go==null)throw new InvalidOperationException("SpawnActor "+e.Item);
-                    e.Dispensed++;
+                    var pos=At(e)+new Vector3(Mathf.Cos(a)*.84f,1.55f+.25f*(e.Dispensed%20/5),Mathf.Sin(a)*.84f);
+                    var go=SpawnEUtil.SpawnActor(reward.type,pos,Quaternion.identity);
+                    if(go==null)throw new InvalidOperationException("SpawnActor "+reward.type.ReferenceId);
+                    if(++e.Dispensed>=reward.end)rewards.Dequeue();
                     var rb=go.GetComponent<Rigidbody>();
                     if(rb!=null && !rb.isKinematic)rb.velocity=(pos-At(e))*1.8f;
+                    if(Time.realtimeSinceStartupAsDouble>=deadline)break;
                 }
-                e.Done=true;
-                if(id==near)near=null;
-            }catch(Exception ex){errorUntil=Time.unscaledTime+3;ModEntry.LogErrorOnce("Pod",ex);}
-            finally{opening.Remove(id);ModDataManager.ForceSave();}
+                if(rewards.Count!=0){ModDataManager.QueueSceneSave();return;}
+            }catch(Exception ex){FinishPod(ex);return;}
+            e.Done=true;
+            FinishPod(null);
+        }
+        static void FinishPod(Exception error){
+            pending=null;rewards.Clear();
+            if(error!=null){errorUntil=Time.unscaledTime+3;ModEntry.LogErrorOnce("Pod",error);}
+            ModDataManager.ForceSave();
         }
     }
 }

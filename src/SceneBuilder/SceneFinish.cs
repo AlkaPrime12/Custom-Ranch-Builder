@@ -28,10 +28,10 @@ namespace SlimeCorralSpawn.SceneBuilder
             parts[-1]=parts[-1] with{Shift=value};
             return Encode(parts);
         }
-        internal static void ShowTone(PlacedSceneModel p,ToneShift shift){
+        internal static void ShowTone(PlacedSceneModel p,ToneShift shift,int? previewTint=null){
             var parts=Read(p.Finish);
             parts[-1]=parts[-1] with{Shift=shift};
-            Apply(p,parts,null,true);
+            Apply(p,parts,null,true,previewTint);
         }
         private const string Prefix="CRB.parts.1:";
         internal static Dictionary<int,Style> Read(string source)
@@ -173,7 +173,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             }
         }
 
-        private static void Apply(PlacedSceneModel p,Dictionary<int,Style> styles,GameObject preview=null,bool draft=false)
+        private static void Apply(PlacedSceneModel p,Dictionary<int,Style> styles,GameObject preview=null,bool draft=false,int? previewTint=null)
         {
             var shift=styles[-1].Shift;
             if(p.Originals==null)
@@ -206,7 +206,7 @@ namespace SlimeCorralSpawn.SceneBuilder
                     var m=mats[i];
                     if(m==null || shift==default)ToneTextures.Release(r,i);
                     r.SetPropertyBlock(part.Slots[i],i);
-                    var style=Effective(styles,Slot(j,i),p.TintRgb);
+                    var style=Effective(styles,Slot(j,i),previewTint??p.TintRgb);
                     int tint=style.Tint;
                     if(m==null || (tint==0 && style.Source==null && shift==default))continue;
                     var block=new MaterialPropertyBlock();

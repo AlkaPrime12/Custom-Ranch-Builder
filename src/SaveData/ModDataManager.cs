@@ -947,6 +947,7 @@ namespace SlimeCorralSpawn.SaveData
         public bool CustomWorld { get; set; }
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
         public int WorldSky { get; set; }
+        public int WorldNightSky { get; set; }
         public int WorldSea { get; set; }
         public int CloudTint { get; set; }
         public int SunTint { get; set; }

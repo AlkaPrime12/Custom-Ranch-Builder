@@ -54,7 +54,7 @@ namespace SlimeCorralSpawn.CustomSlimes
     // Defer mode transitions until after Unity's current IMGUI or selectable callback.
     internal static class RanchNavigation
     {
-        internal enum Source { Home, House, Tab, Draft, Scene, Browse, Finish, Groups, Maps, Brush, Naming, Intercom, MoveStation, Tone }
+        internal enum Source { Home, House, Tab, Draft, Scene, Browse, Finish, Groups, Maps, Brush, Naming, Intercom, MoveStation, Tone, MapNode }
         internal static Source From { get; private set; }
         private static Source? _open;
         private static Action _resume;

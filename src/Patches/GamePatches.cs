@@ -73,7 +73,15 @@ namespace SlimeCorralSpawn.Patches
                     finalizer:new HarmonyMethod(typeof(PlotCleanup),nameof(PlotCleanup.After)));
             }catch(Exception ex){ModEntry.LogErrorOnce("Plot.CleanupPatch",ex);}
             TryPatchBeforeTeleport();
+            try{
+                _harmony.Patch(AccessTools.Method(typeof(Il2Cpp.PlayerDeathHandler),"OnDeath"),
+                    prefix:new HarmonyMethod(typeof(GamePatches),nameof(OnLocalDeath)));
+            }catch(Exception ex){ModEntry.LogErrorOnce("World.Knockout",ex);}
             TryPatchRadiantAmmo();
+            try{
+                _harmony.Patch(AccessTools.Method(typeof(Il2CppMonomiPark.SlimeRancher.UI.AmmoSlotViewHolder),"UpdateAmmoDisplay"),
+                    postfix:new HarmonyMethod(typeof(RadiantAmmoPatch),nameof(RadiantAmmoPatch.ShowRadiantIcon)));
+            }catch(Exception ex){ModEntry.LogErrorOnce("RadiantAmmo.IconPatch",ex);}
             TryPatchGardenCatcher();
             TryPatchProduceSave();
             // No Harmony on CloudVFXControl.UpdateClouds / MapUI.OpenMap / GordoEat.DidCompleteBurst:
@@ -167,6 +175,14 @@ namespace SlimeCorralSpawn.Patches
                 return;
             }
             _harmony.Patch(getter, postfix: new HarmonyMethod(typeof(RadiantAmmoPatch), postfix));
+        }
+
+        public static void OnLocalDeath(Il2Cpp.PlayerDeathHandler __instance){
+            try{
+                var player=Il2Cpp.SceneContext.Instance?.Player;
+                if(player!=null && (__instance.transform.IsChildOf(player.transform) ||
+                    player.transform.IsChildOf(__instance.transform)))CustomSlimes.OceanWorlds.Knockout();
+            }catch(Exception ex){ModEntry.LogErrorOnce("World.Death",ex);}
         }
 
         private static void TryPatchBeforeTeleport()
@@ -571,6 +587,20 @@ namespace SlimeCorralSpawn.Patches
 
     public static class RadiantAmmoPatch
     {
+        public static void ShowRadiantIcon(Il2CppMonomiPark.SlimeRancher.UI.AmmoSlotViewHolder __instance,
+            Il2CppMonomiPark.SlimeRancher.Player.AmmoSlot __0)
+        {
+            try{
+                if(__0==null || !__0.Radiant || __0.Count<=0 || __instance._icon==null)return;
+                var slime=__0.Id?.TryCast<Il2Cpp.SlimeDefinition>();
+                if(slime==null || !CustomSlimes.SlimeLibrary.TryDesign(slime,out var design) || !design.Radiant)return;
+                var radiant=slime.RadiantBase;
+                if(radiant==null)return;
+                var sprite=radiant.Icon;
+                if(!sprite || sprite==slime.Icon)sprite=radiant.SmallIcon;
+                if(sprite)__instance._icon.sprite=sprite;
+            }catch(Exception ex){ModEntry.LogErrorOnce("RadiantAmmo.Icon",ex);}
+        }
         public static void ActorPostfix(Il2Cpp.IdentifiableActor __instance,
             ref Il2CppMonomiPark.SlimeRancher.Player.AmmoSlot.AmmoMetadata __result)
             => Force(__instance, ref __result);

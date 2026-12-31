@@ -51,7 +51,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             private static string title,help;
             private static Action<int> choose;
             private static int activeChoice;
-            private static bool IsTool=>Tool.ToolOpen&&!SpawnerPlaceTool.Active&&!SpawnerMenuUI.IsOpen;
+            private static bool IsTool=>Tool.ToolOpen&&!MapNodes.Placing&&!SpawnerPlaceTool.Active&&!SpawnerMenuUI.IsOpen;
             internal static bool Over(Vector2 p)=>Inside(dock,p) || (kind is >0 and <4 && Inside(strip,p));
             private static bool Inside(RectTransform r,Vector2 p)=>r!=null && r.gameObject.activeInHierarchy &&
                 RectTransformUtility.RectangleContainsScreenPoint(r,p,null);
@@ -469,7 +469,7 @@ namespace SlimeCorralSpawn.CustomSlimes
 #if WORLDS_ONLY
                     Caption(card,model.DisplayName,0,-63,192,54,17);
 #else
-                    Caption(card,FriendlyName(model.DisplayName),0,-63,192,54,17);
+                    Caption(card,FriendlyName(ModelLabels.Get(model)),0,-63,192,54,17);
 #endif
                     var im=new TextureUIBlueprintV01{Name="Thumbnail",Size=new(119,119),Position=new(-5,29),
                         Texture=Texture2D.whiteTexture,CustomColor=Color.clear}.Render(palette,font,card).GetComponent<RawImage>();
@@ -654,7 +654,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                     var thumb=new TextureUIBlueprintV01{Name="Shelf",Size=new(size,size),Position=new(0,20),
                         Texture=Texture2D.whiteTexture,CustomColor=Color.clear}.Render(palette,font,card).GetComponent<RawImage>();
                     thumb.raycastTarget=false;images.Add((thumb,item));
-                    Caption(card,item.DisplayName,0,compact?-40:-34,141,42,14);
+                    Caption(card,ModelLabels.Get(item),0,compact?-40:-34,141,42,14);
                 }
                 int row=compact?-354:-346;
                 Key(dock,"<",-208,row,54,43,()=>shelfPage=(shelfPage+pages-1)%pages);

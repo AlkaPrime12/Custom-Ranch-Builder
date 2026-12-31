@@ -74,10 +74,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             bank.rectTransform.anchorMax=new Vector2(1.12f,1.12f);
             bank.uvRect=new Rect(-.12f,-.12f,1.24f,1.24f);
             image=Cover("CRB.Land");image.color=Color.clear;
-            var span=new Vector2(detailSpan/width,detailSpan/height);
-            image.rectTransform.anchorMin=(Vector2.one-span)*.5f;
-            image.rectTransform.anchorMax=(Vector2.one+span)*.5f;
-            image.rectTransform.offsetMin=image.rectTransform.offsetMax=Vector2.zero;
+            FitChart();
             if(!cloudTile)cloudTile=Tile(false);
             for(int i=0;i<wisps.Length;i++){
                 var r=Child("CRB.Mist",content);
@@ -98,14 +95,16 @@ namespace SlimeCorralSpawn.CustomSlimes
             var r=content.rect;
             if(!view||r.width<1||r.height<1)return;
             content.anchoredPosition-=panCorrection;
-            var min=content.InverseTransformPoint(view.TransformPoint(view.rect.min));
-            var max=content.InverseTransformPoint(view.TransformPoint(view.rect.max));
-            float Limit(float a,float b)=>a>b?(a+b)*.5f:Math.Clamp(0,a,b);
-            // Once zoomed, keep the viewport centered inside the playable part of the chart.
-            float cx=(max.x+min.x)*.5f,cy=(max.y+min.y)*.5f;
-            panCorrection=new Vector2(
-                Limit(Mathf.Max(max.x-r.xMax,cx-r.width*.32f),Mathf.Min(min.x-r.xMin,cx+r.width*.32f)),
-                Limit(Mathf.Max(max.y-r.yMax,cy-r.height*.30f),Mathf.Min(min.y-r.yMin,cy+r.height*.30f)));
+            var mouse=UnityEngine.InputSystem.Mouse.current;
+            if(mouse!=null && mouse.rightButton.isPressed){
+                var delta=mouse.delta.ReadValue();
+                content.anchoredPosition+=(Vector2)content.parent.InverseTransformVector(new Vector3(delta.x,delta.y,0));
+                centerFrames=0;
+            }
+            var middle=content.InverseTransformPoint(view.TransformPoint(view.rect.center));
+            float cx=middle.x,cy=middle.y;
+            panCorrection=new Vector2(cx-Math.Clamp(cx,-r.width*.48f,r.width*.48f),
+                                      cy-Math.Clamp(cy,-r.height*.48f,r.height*.48f));
             content.anchoredPosition+=panCorrection;
             float pulse=Mathf.Sin(t*.95f);
             swell.uvRect=crests.uvRect=new Rect(Mathf.Repeat(t*.105f,1),0,29,32+.16f*Mathf.Sin(.76f*t));

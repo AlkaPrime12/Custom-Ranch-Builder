@@ -81,6 +81,7 @@ namespace SlimeCorralSpawn.CustomSlimes
         }
         static void PanelInput(){
             if(!Application.isFocused||!RanchNavigation.Active||Starlight.Utils.MenuEUtil.isAnyPopUpOpen)return;
+            if(_page==Page.MapEdit){MapEditorInput();return;}
             var events=EventSystem.current;
             bool click=InputHelper.GetMouseButtonDown(0);
             var pointer=click?InputHelper.GetMousePosition():Vector2.zero;

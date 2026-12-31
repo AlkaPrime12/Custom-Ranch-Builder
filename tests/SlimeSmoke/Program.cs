@@ -1,7 +1,7 @@
 using SlimeCorralSpawn.CustomSlimes;
 
 string dir = Path.Combine(Path.GetTempPath(), "crb-slimes-" + Guid.NewGuid().ToString("N"));
-var design = new SlimeDesign { Name = "Ámbar", Appearance = "Honey", Body = "Tabby", Diet = "Meat", Plort = "Rock", Top = 0xfee0aa };
+var design = new SlimeDesign { Name = "Ámbar", Hat="TestHat", FaceWear="TestGlasses", Appearance = "Honey", Body = "Tabby", Diet = "Meat", Plort = "Rock", Top = 0xfee0aa };
 var a = DesignStore.Write(dir, design);
 var b = DesignStore.Write(dir, design with { Name = "Nube", Bottom = 0 });
 var errors = 0;
@@ -19,7 +19,7 @@ foreach (var id in loaded.Keys.Append(Guid.Empty).Append(Guid.Parse("ffffffff-ff
         key.Any(c => !(c is >= 'a' and <= 'z' or >= 'A' and <= 'Z')))
         throw new Exception("Invalid Prism key.");
 }
-foreach (var invalid in new[] { design with { Name = " " }, design with { Name = "<b>xx" },
+foreach (var invalid in new[] { design with { Hat=new string('x',201) }, design with { Name = " " }, design with { Name = "<b>xx" },
                                design with { Diet = "Unknown" }, design with { Top = -1 }, design with { Body = "" } })
 {
     try { DesignStore.Validate(invalid); throw new Exception("Invalid design accepted."); }

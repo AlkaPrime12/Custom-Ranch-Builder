@@ -79,23 +79,13 @@ namespace SlimeCorralSpawn.CustomSlimes
             double gap=Math.Sqrt((xx-zz)*(xx-zz)+4*xz*xz);
             double minor=xx+zz-gap,major=xx+zz+gap;
             if(minor<=0 || major < 2.56*minor)return false;
-            double angle=.5*Math.Atan2(2*xz,xx-zz),cos=Math.Cos(angle),sin=Math.Sin(angle);
-            double along=Math.Sqrt(2*major),across=Math.Sqrt(2*minor);
             int baseRock=(int)((red/stones)<<16|(green/stones)<<8|blue/stones);
-            // Dictionary value replacement preserves its enumerator in .NET 6.
+            // Retain the projected triangle colors and the actual summit profile.
             foreach(var (k,s) in cells){
                 if((s.color&(GrassBit|StoneBit))==0)continue;
+                int face=(s.color&GrassBit)!=0?baseRock:s.color&0xffffff;
                 float level=(s.y-lo)/(hi-lo);
-                // A broad, off-axis wash avoids the reflective stripe produced
-                // by sun and curvature highlights on a flat summit.
-                double px=(k%n)*w/n-x,pz=(k/n)*h/n-z;
-                float u=(float)((px*cos+pz*sin)/along),v=(float)((pz*cos-px*sin)/across);
-                float arc=v+.26f*u-.13f+.09f*MathF.Sin(u*5);
-                float wash=Math.Clamp(1-.86f*arc*arc-.72f*u*u,0,1);
-                float fold=Math.Abs(arc+.32f-.25f*u*u);
-                float shade=.18f*(1-level)+.12f*Math.Clamp(1-fold*13,0,1)*wash;
-                int face=Blend(baseRock,0xe6e4ff,.12f+.34f*wash);
-                cells[k]=(s.y,StoneBit|RidgeBit|Blend(face,0x4a377b,shade));
+                cells[k]=(s.y,StoneBit|RidgeBit|Blend(face,0x524083,.23f*(1-level)));
             }
             return true;
         }

@@ -28,6 +28,11 @@ namespace SlimeCorralSpawn.CustomSlimes
             = new System.Collections.ObjectModel.ReadOnlyDictionary<Guid, SlimeDesign>(new Dictionary<Guid, SlimeDesign>());
 
         public static SlimeDefinition Find(Guid key) => Registered.GetValueOrDefault(key);
+        internal static bool TryDesign(SlimeDefinition def,out SlimeDesign design){
+            foreach(var pair in Registered)
+                if(pair.Value==def)return Designs.TryGetValue(pair.Key,out design);
+            design=null;return false;
+        }
         internal static bool IsIncomplete(string id) => Incomplete.Contains(id);
         internal static string Label(string id) => Labels.GetValueOrDefault(id);
         internal static Color ColorOf(int rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
@@ -151,6 +156,8 @@ namespace SlimeCorralSpawn.CustomSlimes
                         SpeciesDiet.Apply(id,def,design);
                         SpeciesLargos.RefreshLive(def,previous.CustomPlort!=design.CustomPlort);
                     }
+                    if(previous.Hat!=design.Hat || previous.FaceWear!=design.FaceWear)
+                        SlimeWardrobe.Refresh(def,previous);
                     var info=SpeciesRuntime.Page(DesignStore.Key(id),design);
                     var entry=PrismPediaCreatorV02.EntryFor(def);
                     if(entry!=null && info.Description!=null)entry._description=info.Description;
@@ -236,15 +243,19 @@ namespace SlimeCorralSpawn.CustomSlimes
                 // SDK 6 / C# 10 cannot call a C# 11 required-members constructor directly.
                 var pedia=SpeciesRuntime.Page(key,design);
 
+                var radiant=new SlimePalette(Color.Lerp(colors.Top,Color.white,.68f),
+                    Color.Lerp(colors.Middle,new Color(1,.79f,.24f),.58f),Color.Lerp(colors.Bottom,colors.Middle,.5f));
+                var actions=new Starlight.Prism.Creators.Actions.SlimeActions { CustomSpawnAction=s=>SpeciesRuntime.Schedule(s.Slime) };
                 var request = Activator.CreateInstance<SlimeRequest>() with
                 {
                     Name = key, DisplayName = LanguageEUtil.AddTranslation(design.Name, "crb." + key, "Actor"),
                     Base = body, AppearanceBase = look, Palette = colors, VacColor = colors.Middle,
                     CanLargofy = design.CustomPlort, Pedia=pedia,
-                    Actions=new Starlight.Prism.Creators.Actions.SlimeActions { CustomSpawnAction=s=>SpeciesRuntime.Schedule(s.Slime) },
+                    Actions=actions,
                     Radiant=design.Radiant ? Activator.CreateInstance<RadiantRequest>() with
                     {
-                        Pedia=pedia, Palette=colors, Glowing=true, CanSpawnRadiant=true, VacColor=colors.Middle
+                        Pedia=pedia, AppearanceBase=NativeSlimes.Find(look)?.RadiantBase!=null?look:null,
+                        Palette=radiant, Glowing=true, CanSpawnRadiant=true, VacColor=radiant.Middle, Actions=actions
                     } : null
                 };
                 Incomplete.Add(reference);

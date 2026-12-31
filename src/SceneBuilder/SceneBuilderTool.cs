@@ -193,7 +193,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             // Colocás con click izquierdo. Click derecho cancela. En el editor, además, registramos "reciente".
             SetCursorUnlocked(_toolOpen);
             if (_toolOpen) try { SceneToolGUI.PushRecent(info); } catch { }   // recientes (Fase 4)
-            _startTime = Time.time;
+            _startTime = Time.unscaledTime;
         }
 
         /// <summary>Abre la HERRAMIENTA DE ESCENA. El vuelo NO se activa solo (pedido Nexus / creativo):
@@ -206,7 +206,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             _editUid = null;
             _toolOpen = true;
             _quickSelection = false;
-            _startTime = Time.time;
+            _startTime = Time.unscaledTime;
             _gizmoSession.Clear();
             SceneToolGUI.OpenModels();
             // NO BeginExternalFreeCam aquí: entrar al tool no debe meter fly por accidente.
@@ -297,6 +297,7 @@ namespace SlimeCorralSpawn.SceneBuilder
 
         internal static void SuspendInput()
         {
+            BoxSelection.Cancel();
             EndGroupGesture();
             UI.VirtualCursor.EndScenePointer();
             _drag = 0;
@@ -346,6 +347,11 @@ namespace SlimeCorralSpawn.SceneBuilder
 
         public static void UpdateStatic()
         {
+            if(CustomSlimes.MapNodes.Placing){
+                ApplyCursor();
+                CustomSlimes.MapNodes.Placement();
+                return;
+            }
             if (SaveData.ModDataManager.IsGuest && SaveData.RanchNetwork.ReadOnly) { if (IsActive) ExitSceneTool(); return; }
             if (_selected == null && !_toolOpen && !_quickSelection && !SceneSelection.HasAny) return;
             if(_rmbLook && (!InputHelper.GetMouseButton(1) || OtherMenuOwnsPointer || !Application.isFocused || GamepadHelper.ChatBusy)){
@@ -642,7 +648,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             }
             else // LIBRE: apuntá con la mira central y [Click] coloca. (En MOVER/ROTAR NO se coloca.)
             {
-                if (Time.time - _startTime > 0.25f && InputHelper.GetMouseButtonDown(0) && !overUI)
+                if (Time.unscaledTime - _startTime > 0.25f && InputHelper.GetMouseButtonDown(0) && !overUI)
                     DoPlace();
             }
         }
@@ -692,7 +698,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             }
 
             // A ya se procesó arriba; el MouseDown sintético no debe volver a iniciar el gesto.
-            if (!InputHelper.GetMouseButtonDown(0) || PointerOverUI() ||
+            if ((!InputHelper.GetMouseButtonDown(0) && !BoxSelection.CanGrab) || PointerOverUI() ||
                 (_toolOpen && UI.VirtualCursor.Active && GamepadHelper.Held(GamepadHelper.Btn.South))) return 0f;
             BeginGizmoDrag(cam, rotate, false);
             return 0f; // ignorar el movimiento anterior al click
@@ -747,7 +753,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             else if (ContinuousMode)
             {
                 // MODO CONTINUO: el ghost NO desaparece, seguís colocando copias. El _startTime evita doble-place.
-                _startTime = Time.time;
+                _startTime = Time.unscaledTime;
             }
             else if (_toolOpen)
             {
@@ -771,7 +777,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             CustomSlimes.RanchScreen.BuildOverlay.EditSelection();
             SetMode(Mode.Move);
             SetCursorUnlocked(true);
-            _startTime = Time.time;
+            _startTime = Time.unscaledTime;
         }
 
         internal static void BeginBoxSelection(System.Collections.Generic.List<string> ids,bool add)
@@ -782,19 +788,32 @@ namespace SlimeCorralSpawn.SceneBuilder
             SetToolMode(ToolMode.Placement);
             SceneSelection.SetGroup(ids,add);
             CustomSlimes.RanchScreen.BuildOverlay.EditSelection();
-            SetMode(Mode.Move);SetCursorUnlocked(true);_startTime=Time.time;
+            SetMode(Mode.Move);SetCursorUnlocked(true);_startTime = Time.unscaledTime;
         }
 
         internal static SceneBuilderManager.PlacedRef PickPlaced(Camera cam, Vector2 point)
         {
             Ray ray = cam.ScreenPointToRay(new Vector3(point.x, point.y, 0f));
-            if (Physics.Raycast(ray, out var hit, 500f, ~0, QueryTriggerInteraction.Ignore))
-            {
-                var result = SceneBuilderManager.FindPlacedByTransform(hit.transform);
-                if (!result.Valid) result = UI.StructureManager.FindPlacedByTransform(hit.transform);
-                if (result.Valid) return result;
+            bool click=InputHelper.GetMouseButtonDown(0) || GamepadHelper.Down(GamepadHelper.Btn.South);
+            if(click)Physics.SyncTransforms();
+            var current=CustomSlimes.OceanWorlds.Current(cam.transform.position);
+            if(current==null)current=CustomSlimes.OceanWorlds.Environment;
+            float nearest=500f;
+            SceneBuilderManager.PlacedRef picked=default;
+            void Consider(RaycastHit hit){
+                if(hit.distance>=nearest)return;
+                var result=SceneBuilderManager.FindPlacedByTransform(hit.transform);
+                if(!result.Valid)result=UI.StructureManager.FindPlacedByTransform(hit.transform);
+                if(!result.Valid || CustomSlimes.OceanWorlds.Current(result.Position)!=current)return;
+                picked=result;nearest=hit.distance;
             }
-            return SceneBuilderManager.FindPlacedByRayBounds(ray);
+            if(click){
+                foreach(var hit in Physics.RaycastAll(ray,nearest,~0,QueryTriggerInteraction.Ignore))Consider(hit);
+            }else if(Physics.Raycast(ray,out var closest,nearest,~0,QueryTriggerInteraction.Ignore))Consider(closest);
+            var bounds=SceneBuilderManager.FindPlacedByRayBounds(ray,0,nearest);
+            if(bounds.Valid && CustomSlimes.OceanWorlds.Current(bounds.Position)==current && (!picked.Valid ||
+                SceneModelLibrary.FindModel(bounds.Zone,bounds.Key) is {} info && !SceneModelLibrary.ShouldCollide(info)))return bounds;
+            return picked;
         }
 
         /// <summary>Vuelve al catálogo del editor: destruye el ghost, deja el editor abierto y libera el cursor
@@ -816,7 +835,16 @@ namespace SlimeCorralSpawn.SceneBuilder
         // ── Herramienta de escena: elegir / agarrar / soltar un colocado ──
         private static void UpdateSelectMode(Camera cam)
         {
+            if(_drag!=0 || _scaleHandle>=0 || _groupFreeDragging || _bodyDragPending){
+                BoxSelection.Cancel();
+                if(SceneSelection.HasAny && UpdateGroupEdit(cam))return;
+                if(!SceneSelection.HasAny)SuspendInput();
+                if(!InputHelper.GetMouseButtonDown(0))return;
+            }
             if(BoxSelection.Pending(false)){
+                if(SceneSelection.HasAny && BoxSelection.CanGrab && UpdateGroupEdit(cam) && (_drag!=0 || _scaleHandle>=0)){
+                    BoxSelection.Cancel();return;
+                }
                 BoxSelection.Update(cam,false);
                 return;
             }
@@ -837,16 +865,16 @@ namespace SlimeCorralSpawn.SceneBuilder
             _hoverRef = default;
             if (!overUI && (_drag==0 && _scaleHandle<0 && !_groupFreeDragging) && (DeleteMode || InputHelper.GetMouseButtonDown(0) || _selected!=null)) _hoverRef = LiquidFilter==0 ? PickPlaced(cam, ReferenceScreenPoint()) :
                 SceneBuilderManager.FindPlacedByRayBounds(cam.ScreenPointToRay(ReferenceScreenPoint()),LiquidFilter);
-            bool click = Time.time - _startTime > 0.2f && InputHelper.GetMouseButtonDown(0) && !overUI;
+            bool click = Time.unscaledTime - _startTime > 0.2f && InputHelper.GetMouseButtonDown(0) && !overUI;
             bool modifySelection = click && InputHelper.CtrlHeld && _hoverRef.Valid && CurrentToolMode != ToolMode.Delete;
             // Gizmos / arrastre del cuerpo (Roblox) consumen el gesto antes de re-seleccionar.
             if (!modifySelection && !DeleteMode && SceneSelection.HasAny && UpdateGroupEdit(cam)) return;
             if(click && !DeleteMode && CursorUnlocked && !SceneToolGUI.Typing &&
-                (!_hoverRef.Valid || InputHelper.CtrlHeld || !SceneSelection.Contains(_hoverRef.UniqueId))){
+                (!_hoverRef.Valid || InputHelper.CtrlHeld)){
                 BoxSelection.Start(false,_hoverRef);
                 return;
             }
-            if (Time.time - _startTime > 0.2f && InputHelper.GetMouseButtonDown(0) && !overUI)
+            if (Time.unscaledTime - _startTime > 0.2f && InputHelper.GetMouseButtonDown(0) && !overUI)
             {
                 if (CurrentToolMode == ToolMode.Delete)
                 {
@@ -871,7 +899,7 @@ namespace SlimeCorralSpawn.SceneBuilder
                         // Roblox: click en uno ya seleccionado conserva el grupo; si es otro, reemplaza.
                         if (!SceneSelection.Contains(_hoverRef.UniqueId))
                             SceneSelection.Replace(_hoverRef);
-                        ArmBodyDragPending();
+                        if(_mode==Mode.Move || _mode==Mode.Free)ArmBodyDragPending();
                     }
                     CustomSlimes.RanchScreen.BuildOverlay.EditSelection();
                     SetCursorUnlocked(true);
@@ -922,7 +950,7 @@ namespace SlimeCorralSpawn.SceneBuilder
                 if (go == null) { SetNotice(Loc.T("st_loading")); return; }
                 string uid = SceneBuilderManager.UidOf(go);
                 Placement.UndoStack.PushSceneModelPlaced(uid, _selected.Key);
-                _startTime = Time.time;
+                _startTime = Time.unscaledTime;
                 ModDiagnostics.Log($"[SceneTool] duplicado '{_selected.Key}' en {_pos}.");
             }
         }
@@ -1023,7 +1051,7 @@ namespace SlimeCorralSpawn.SceneBuilder
                 return false;
             }
 
-            if (PointerOverUI()) return _groupFreeDragging;
+            if (PointerOverUI() && !_groupFreeDragging && !_bodyDragPending) return false;
 
             Vector2 rp = ReferenceScreenPoint();
             Ray ray = cam.ScreenPointToRay(new Vector3(rp.x, rp.y, 0f));
@@ -1245,7 +1273,7 @@ namespace SlimeCorralSpawn.SceneBuilder
                 _dragPointer = next;
                 return delta;
             }
-            if (!InputHelper.GetMouseButtonDown(0) || PointerOverUI()) return 0f;
+            if ((!InputHelper.GetMouseButtonDown(0) && !BoxSelection.CanGrab) || PointerOverUI()) return 0f;
             _dragPointer = PointerPosition(false);
             _scaleHandle = Gizmo.PickScaleHandle(cam, bounds.center, bounds.extents, _gizmoSpace, _dragPointer);
             _dragFromPad = false;
@@ -1274,7 +1302,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             _rot = r.Rotation; _scale = _editOrigScale; _scaleMul = _editOrigScaleMul;
             _frozen = r.Position; _pos = r.Position;
             SetMode(Mode.Move);   // agarrado en modo MOVER
-            _startTime = Time.time;
+            _startTime = Time.unscaledTime;
         }
 
         /// <summary>Suelta el modelo agarrado devolviéndolo a su lugar original (cancelar edición) y sigue en selección.</summary>

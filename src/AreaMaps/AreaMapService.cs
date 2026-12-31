@@ -25,6 +25,8 @@ namespace SlimeCorralSpawn.AreaMaps
         public bool CustomWorld { get; set; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public int WorldSky { get; set; }
+        [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public int WorldNightSky { get; set; }
+        public List<MapDistrict> Districts {get;set;}=new();
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public int WorldSea { get; set; }
         [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public int CloudTint { get; set; }
@@ -274,6 +276,8 @@ namespace SlimeCorralSpawn.AreaMaps
             var result = ExpansionArchive.Build(source, NativeSceneLoader.ExportIndex(), SceneModelStore.ModelsDir,
                 title, author, description, manifest=>{
                     if(package.Story!=null)manifest["Story"]=JsonSerializer.SerializeToNode(package.Story,JsonOpts);
+                    if(package.Districts.Count>0)manifest["Districts"]=JsonSerializer.SerializeToNode(MapDistrict.Fresh(package.Districts),JsonOpts);
+                    if(package.WorldNightSky!=0)manifest["WorldNightSky"]=package.WorldNightSky;
                     if(package.Weather!=null)manifest["Weather"]=JsonSerializer.SerializeToNode(package.Weather,JsonOpts);
                     if(package.Species!=null)manifest["Species"]=JsonSerializer.SerializeToNode(package.Species,JsonOpts);
                     if(package.LargoPages!=null)manifest["LargoPages"]=JsonSerializer.SerializeToNode(package.LargoPages,JsonOpts);
@@ -379,7 +383,7 @@ namespace SlimeCorralSpawn.AreaMaps
                 Story = (package.CustomWorld || package.Story!=null) && !package.LocalStudio?WorldStory.From(package):null,
                 LockedSteps = package.Story?.Missions.Count??0,
                 LockedStations = package.Story?.Stations.Select(s=>s.Id).ToArray()??System.Array.Empty<string>(),
-                WorldSky = package.WorldSky, WorldSea = package.WorldSea,
+                Districts=MapDistrict.Fresh(package.Districts), WorldSky = package.WorldSky, WorldNightSky = package.WorldNightSky, WorldSea = package.WorldSea,
                 CloudTint=package.CloudTint, SunTint=package.SunTint, MoonTint=package.MoonTint,
                 SunSize=package.SunSize,MoonSize=package.MoonSize,Weather=package.Weather?.Snapshot(),
                 Origin = Array(origin), Size = package.Size, InstalledUtc = DateTime.UtcNow,
@@ -460,6 +464,8 @@ namespace SlimeCorralSpawn.AreaMaps
                 package.CustomWorld=true;
                 package.Story=installed?.Story?.Snapshot()??WorldStory.From(source);
                 package.WorldSky=installed?.WorldSky??source.WorldSky;
+                package.Districts=MapDistrict.Fresh(installed==null?source.Districts:installed.Districts);
+                package.WorldNightSky=installed?.WorldNightSky??source.WorldNightSky;
                 package.WorldSea=installed?.WorldSea??source.WorldSea;
                 package.CloudTint=installed?.CloudTint??source.CloudTint;
                 package.SunTint=installed?.SunTint??source.SunTint;
@@ -643,7 +649,7 @@ namespace SlimeCorralSpawn.AreaMaps
             var map=new AreaMapPackage{Id=Guid.Empty.ToString("N"),Name="CRB",Size=new float[]{1,1,1},Pieces=pieces};
             if(map.PieceCount!=0)ValidateManifest(map,true);
             pieces.RanchWeather?.Validate();
-            if(pieces.AreaZones!=null)foreach(var z in pieces.AreaZones){z?.Weather?.Validate();z?.ValidateStory();}
+            if(pieces.AreaZones!=null)foreach(var z in pieces.AreaZones){if(z!=null)MapDistrict.Validate(z.Districts);z?.Weather?.Validate();z?.ValidateStory();}
             static bool Safe(string s)=>ValidKey(s)&&!s.Contains("..")&&!s.Contains('/')&&!s.Contains((char)92)&&!s.Contains(':');
             foreach(var s in pieces.Structures)if(s.Surface!=null){
                 var a=GameSurfaces.Parse(s.Surface);
@@ -675,6 +681,7 @@ namespace SlimeCorralSpawn.AreaMaps
         }
         private static void ValidateManifest(AreaMapPackage package,bool session=false)
         {
+            if(package!=null)MapDistrict.Validate(package.Districts);
             package?.Weather?.Validate();
             if(package?.Story!=null){
                 package.Story.Validate(true);

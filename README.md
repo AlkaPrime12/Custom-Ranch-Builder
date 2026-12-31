@@ -38,7 +38,19 @@ Build a seaside ranch, turn a patch of the Rainbow Fields into a new trail, or p
 
 <!-- ![World library, local studios and active portal](docs/images/worlds.jpg) -->
 
+New studios start closer to sea level and farther apart. Existing buildings stay at their saved coordinates.
+
+### Edit a map
+
+Choose **Edit map** beside a studio in **Worlds**. You can change its weather from the ranch. Choose **Select zones**, click at least three points around a landmark and press **Enter**. Give the area a name, pick a region icon and choose its color.
+
+For an area players have to discover, turn on **Hide under clouds**. Pick an existing map node or use **+ Map node**. Fly to a spot players can reach and click the ground. The editor returns to the zone form so you can save it. **Esc** cancels placement. Players press **E** beside the node to uncover every zone linked to it.
+
+When you export the world, the DLL includes the zone outlines, icons and map nodes. Each new save starts with the hidden zones covered, even if you uncovered them while testing.
+
 ### Set the atmosphere
+
+In **Sky**, use **Day** and **Night** to set the two colors. The sky blends between them at sunrise and sunset. Reset **Night** to keep the same tint all day.
 
 Open **Worlds** again from inside your studio. Choose a color swatch or mix the red, green and blue channels. Check the preview and select **Apply color**. **Reset** restores the selected setting.
 
@@ -97,6 +109,8 @@ Put the expansion DLL in `Mods`, start the game and open **F5 → Expansions →
 
 Open **F5 → Scene** and narrow the catalog by **Zone**, **Group** and **Type**. Search by name or pick a favorite. Choose **Scene Tool / Build and fly** for the compact editor. Its lower row lets you change zones and pick another model while you work.
 
+Scene uses the game's translated model names when available. Models without a translation keep their catalog names.
+
 <!-- ![Model catalog and zone filters](docs/images/scene-catalog.jpg) -->
 
 | Action | Controls |
@@ -105,6 +119,7 @@ Open **F5 → Scene** and narrow the catalog by **Zone**, **Group** and **Type**
 | Select a group | Drag a rectangle with the left mouse button. **Ctrl + click** adds or removes individual pieces. |
 | Transform it | **1** Move · **2** Rotate · **3** Free · **4** Scale. Choose **Snap** or **Continuous**. |
 | Change the palette | **Ctrl + U** adjusts hue, saturation and lightness relative to each original color. You can shift a whole grove toward autumn colors and keep the differences between its trees. |
+| Generate a palette | In **Ctrl + U**, choose **Random palette** to preview a coordinated set of colors. Roll again, compare with **View original**, then **Apply** to keep the set. |
 | Correct a change | **Ctrl + Z** undoes it. **Ctrl + Y** redoes it. |
 
 Use **Textures** for surface changes. Open **Shapes** to work with solids, water and lava. Duplicate a selection to repeat a section of fence or a row of trees.
@@ -127,6 +142,10 @@ Use **Textures** for surface changes. Open **Shapes** to work with solids, water
 
 **My slimes** lets you set color bands, appearance, diet, plorts and Slimepedia text. Use **Spawners** to place groups of slimes or animals. Add a Gordo to a path or hide a treasure pod with an item or blueprint. You can tie a pod to a mission so it appears when the player reaches that part of the story.
 
+Open **Fashion Pods** in the slime editor to pair a hat with a face accessory. The two slots use the game's own items and icons. Radiant forms use a separate Prism palette for the Vacpack.
+
+A single treasure pod can hold several rewards. Select items under **Contents**, set each quantity, then switch to **Blueprints** and pick the plans you want. The selections stay together when you change pages.
+
 <!-- ![Custom slime editor and spawner groups](docs/images/creatures.jpg) -->
 
 ## MISSIONS
@@ -142,6 +161,8 @@ Use **Phases · dialogue · co-op** to connect steps, set prerequisites, add a t
 Press **M** to see your builds. Expansions and loose scenery appear on the main map. A studio has its own chart with terrain, vegetation, water and lava. Look for plots, Gordos, treasure pods, intercoms and other players in the same world.
 
 In **2.4.0**, grassy hilltops keep their biome colors and painted rocks show the color of the summit separately from the sides. The shore follows the water, including where two expansions meet. The map reuses finished sections and groups scenery updates while a build loads.
+
+On a world map, hold the right mouse button and drag to pan. The chart follows the mesh of long rock formations and adds a colored edge where grass meets the cliff.
 
 <!-- ![Custom world map and markers](docs/images/map.jpg) -->
 

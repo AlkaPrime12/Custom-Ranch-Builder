@@ -355,6 +355,7 @@ namespace SlimeCorralSpawn.SceneBuilder
                     entry.Max.y<minY || entry.Min.y>maxY || !entry.Bounds.IntersectRay(ray,out float distance) ||
                     distance>=limit || !entry.Root || !entry.Root.activeInHierarchy)continue;
                 if(liquid!=0 && (entry.Model==null || !(liquid==1 ? SceneLiquids.IsWater(entry.Model.Key) : SceneLiquids.IsLava(entry.Model.Key))))continue;
+                if(distance<=.001f || entry.Bounds.Contains(origin))continue;
                 limit = distance;
                 found = entry.Model;
             }

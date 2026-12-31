@@ -59,13 +59,18 @@ namespace SlimeCorralSpawn.SceneBuilder
             if(root==null||root.activeSelf||!root.name.StartsWith("SCS_",StringComparison.Ordinal))
                 throw new InvalidOperationException("Se esperaba un clon inactivo de cultivo.");
             int added = 0;
-            foreach (var grower in root.GetComponentsInChildren<SpawnResource>(true))
+            var growers=root.GetComponentsInChildren<SpawnResource>(true);
+            bool hasEnabled=false;
+            foreach(var candidate in growers)
+                if(candidate!=null && candidate.enabled && candidate.ResourceGrowerDefinition!=null &&
+                   candidate.SpawnJoints is {Length:>0}){hasEnabled=true;break;}
+            foreach (var grower in growers)
             {
-                if(grower==null)continue;
+                if(grower==null || hasEnabled && !grower.enabled)continue;
                 var definition=grower.ResourceGrowerDefinition;
                 int id=grower.GetInstanceID();
                 var points=grower.SpawnJoints;
-                if(grower.enabled&&definition!=null&&points!=null&&points.Length>0&&Seen.Add(id)){
+                if(definition!=null&&points!=null&&points.Length>0&&Seen.Add(id)){
                     var joints=new UnityEngine.Joint[points.Length];
                     for(int i=0;i<points.Length;i++){
                         var joint=points[i];
@@ -152,7 +157,8 @@ namespace SlimeCorralSpawn.SceneBuilder
             if (context == null) return;
             var clock = context.TimeDirector;
             var model = context.GameModel;
-            if(Starlight.Networking.Multiplayer.IsClient){FollowHost(model);return;}
+            if(Starlight.Networking.Multiplayer.IsClient || SaveData.ModDataManager.IsGuest){FollowHost(model);return;}
+            if(Time.timeScale<=0 || model==null || model.expectingPush)return;
             var player = context.Player;
             var registry = context.RegionRegistry;
             if (clock == null || model == null || player == null || registry == null) return;
@@ -173,7 +179,7 @@ namespace SlimeCorralSpawn.SceneBuilder
                     continue;
                 }
                 _cursor++;
-                if (!plant.Anchor.gameObject.activeInHierarchy) continue;
+                if (!plant.Root.activeInHierarchy) continue;
                 if (plant.DropAt > 0 && now >= plant.RipenAt)
                 {
                     bool drop = now >= plant.DropAt;
@@ -216,7 +222,10 @@ namespace SlimeCorralSpawn.SceneBuilder
                     int occupied = CountOccupied(plant);
                     if (occupied >= limit)
                     {
-                        plant.NextHarvestHour = HarvestClock.Next(gameHours, definition.MinSpawnIntervalGameHours, definition.MaxSpawnIntervalGameHours);
+                        // A restored full branch may have lost its pending drop timer.
+                        // Resume the same fruits instead of scheduling another empty cycle.
+                        plant.RipenAt=now+1;
+                        plant.DropAt=now+12;
                         continue;
                     }
 
@@ -329,8 +338,11 @@ namespace SlimeCorralSpawn.SceneBuilder
                     if (!drop) cycle.ImmediatelyRipen(0f);
                     else
                     {
+                        cycle.ImmediatelyRipen(0f);
                         cycle.DetachFromJoint();
                         cycle.MakeEdible();
+                        if(joint.connectedBody==body)joint.connectedBody=null;
+                        body.isKinematic=false;body.useGravity=true;body.WakeUp();
                     }
                 }
                 catch (Exception ex) { ModEntry.LogErrorOnce("SceneCropHarvest.Advance", ex); }

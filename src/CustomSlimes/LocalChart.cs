@@ -24,7 +24,10 @@ namespace SlimeCorralSpawn.CustomSlimes
             var installed=new HashSet<string>(StringComparer.Ordinal);
             foreach(var z in data.AreaZones){
                 if(z?.Origin?.Length!=3 || z.Size?.Length!=3 || z.VanillaMissions)continue;
-                result.Add(z);installed.Add(z.Id);
+                installed.Add(z.Id);
+                if(!z.CustomWorld && data.AreaZones.Exists(world=>world?.CustomWorld==true &&
+                    world.Origin?.Length==3 && OceanWorlds.Contains(world,z.Origin[0],z.Origin[2])))continue;
+                result.Add(z);
             }
             int count=result.Count;
             ModSaveData Tile(float[] p,string id,string prefix){

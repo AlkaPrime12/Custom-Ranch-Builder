@@ -6,7 +6,7 @@ namespace SlimeCorralSpawn.SceneBuilder
 {
     /// <summary>
     /// Adopta mallas/materiales/texturas de lo colocado por identidad de ORIGEN (no por instancia).
-    /// Una copia compartida sostiene mil clones del mismo prop; kill-switch vuelve al comportamiento 2.0.3.
+    /// A shared asset keeps repeated placements of the same prop resident.
     /// </summary>
     internal static class OwnedAssetCache
     {

@@ -16,7 +16,7 @@ namespace SlimeCorralSpawn.CustomSlimes
 {
     internal static partial class RanchScreen
     {
-        private enum Page { Home, House, Catalog, Editor, Product, Journal, Largo, Spawn, Tools, Worlds, Finish, Groups, Brush, Naming, Weather, Missions, MissionEdit, PublishWorld, WorldTerms, NewStudio, Encounters }
+        private enum Page { Home, House, Catalog, Editor, Product, Journal, Largo, Spawn, Tools, Worlds, Finish, Groups, Brush, Naming, Weather, Missions, MissionEdit, PublishWorld, WorldTerms, NewStudio, Encounters, Wardrobe, MapEdit, District }
         private static Page _page;
         internal static bool Browsing => Ready && (_page==Page.Tools || _page==Page.Finish);
 
@@ -65,7 +65,8 @@ namespace SlimeCorralSpawn.CustomSlimes
             else if (RanchNavigation.From is RanchNavigation.Source.Finish or RanchNavigation.Source.Tone) Render(Page.Finish);
             else
 #endif
-            if(RanchNavigation.From==RanchNavigation.Source.MoveStation)EditStationFromScene();
+            if(RanchNavigation.From==RanchNavigation.Source.MapNode)Render(Page.District);
+            else if(RanchNavigation.From==RanchNavigation.Source.MoveStation)EditStationFromScene();
             else if(RanchNavigation.From==RanchNavigation.Source.Intercom)OpenJournal();
             else if(RanchNavigation.From==RanchNavigation.Source.House)Render(Page.House);
             else if(RanchNavigation.From==RanchNavigation.Source.Groups)
@@ -97,6 +98,9 @@ namespace SlimeCorralSpawn.CustomSlimes
         {
             if(previousPanel){CloseKeys();return;}
             if(!Ready || _menu==null || _panel==null || !_menu.isOpen)return;
+            if(_page==Page.Weather && mapEdit!=null){Render(Page.MapEdit);return;}
+            if(_page==Page.District){Render(Page.MapEdit);return;}
+            if(_page==Page.MapEdit){OpenWorlds();return;}
             if(_page==Page.WorldTerms){Render(Page.PublishWorld);return;}
             if(_page==Page.MissionEdit){BackLetter();return;}
             if(_page==Page.Missions && RanchNavigation.From==RanchNavigation.Source.Intercom){_menu.Close();return;}
@@ -108,7 +112,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             if (_page == Page.Tools && _tab==PlotsMenuUI.MenuTab.Config && _section==4){Section(0);return;}
             if (_page == Page.Tools) { if(PlotsMenuUI.Binding!=null){Section(2);return;} BackTools(); return; }
 #endif
-            if(_page is Page.Product or Page.Journal or Page.Largo){Render(Page.Editor);return;}
+            if(_page is Page.Wardrobe or Page.Product or Page.Journal or Page.Largo){Render(Page.Editor);return;}
             if (_page == Page.Spawn) { Render(_spawnReturn); return; }
             if (_page == Page.Groups)
             {
@@ -315,7 +319,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             bool online=Starlight.Networking.Multiplayer.IsActive;
             if(!Docked)Box(0,403,1134,92,UIColor.AccentAlternate,26).raycastTarget=false;
             var title = page==Page.NewStudio?T("Nuevo mundo","New world"):page==Page.Missions?(AtStation?T("Intercom · Fans","Intercom · Fan stories"):T("Misiones de fans","Fan missions")):page==Page.MissionEdit?EditorTitle():
-                page==Page.PublishWorld?T("Exportar mundo","Export world"):page==Page.WorldTerms?T("Créditos y uso","Credits and use"):page==Page.Weather?T("Clima","Weather"):page==Page.House?Loc.T("house_title"):page==Page.Product?T("Diseñar plort","Plort design"):page is Page.Journal or Page.Largo?"Slimepedia":page==Page.Brush?T("Pincel","Brush"):page==Page.Naming?T("Guardar plano","Save prefab"):page == Page.Finish ? T("Acabado","Appearance") : page == Page.Worlds ? T("Mundos","Worlds") :
+                page==Page.PublishWorld?T("Exportar mundo","Export world"):page==Page.WorldTerms?T("Créditos y uso","Credits and use"):page is Page.MapEdit or Page.District?T("Editar mapa","Edit map"):page==Page.Weather?T("Clima","Weather"):page==Page.House?Loc.T("house_title"):page==Page.Wardrobe?T("Cápsulas de moda","Fashion Pods"):page==Page.Product?T("Diseñar plort","Plort design"):page is Page.Journal or Page.Largo?"Slimepedia":page==Page.Brush?T("Pincel","Brush"):page==Page.Naming?T("Guardar plano","Save prefab"):page == Page.Finish ? T("Acabado","Appearance") : page == Page.Worlds ? T("Mundos","Worlds") :
 #if !WORLDS_ONLY
                 page == Page.Tools ? ToolTitle :
 #endif
@@ -360,6 +364,8 @@ namespace SlimeCorralSpawn.CustomSlimes
             else if(page==Page.WorldTerms)PublicationTerms();
             else if (page == Page.Worlds) Worlds();
             else if (page == Page.Weather) WeatherPanel();
+            else if(page==Page.MapEdit)MapEditor();
+            else if(page==Page.District)DistrictEditor();
 #if !WORLDS_ONLY
             else if (page == Page.Tools) Tools();
             else if (page == Page.Finish && RanchNavigation.From==RanchNavigation.Source.Tone) TonePanel();
@@ -380,6 +386,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             else if (page == Page.Encounters) EncounterPanel();
             else if (page == Page.Editor) Editor();
             else if (page == Page.Product) Product();
+            else if(page==Page.Wardrobe)Wardrobe();
             else if (page == Page.Journal) Journal();
             else if(page==Page.Largo)LargoEditor();
             else Spawner();
@@ -692,8 +699,9 @@ namespace SlimeCorralSpawn.CustomSlimes
             Button(_draft.CustomPlort?T("Plort propio","Custom plort"):"Plort   ·   "+_draft.Plort,-419,-34,258,42,()=>Render(Page.Product));
             Button("Slimepedia",-153,-34,242,42,()=>Render(Page.Journal));
             Box(0,138,2,380,UIColor.Accent,0);
-            Button(T("Radiante","Radiant")+"   "+Loc.T(_draft.Radiant?"on_label":"off_label"),286,-23,503,52,
+            Button(T("Radiante","Radiant")+"   "+Loc.T(_draft.Radiant?"on_label":"off_label"),158,-23,258,52,
                 ()=>{_draft=_draft with {Radiant=!_draft.Radiant};Render(Page.Editor);},!_draft.Radiant);
+            Button(T("Cápsulas de moda","Fashion Pods"),423,-23,239,52,()=>{fashionPage=0;Render(Page.Wardrobe);},true);
             var bands = new[]{T("Arriba","Top"),T("Centro","Middle"),T("Abajo","Bottom")};
             for (int i = 0; i < 3; i++)
             {

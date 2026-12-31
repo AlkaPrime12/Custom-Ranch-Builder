@@ -202,14 +202,14 @@ namespace SlimeCorralSpawn.CustomSlimes
                                 float sun=(dx-dz)/MathF.Sqrt(1+slope);
                                 face=Blend(face,sun>0?0xf2ffff:0x3358aa,Math.Min(.42f,Math.Abs(sun)*.35f));
                             }
-                            else if(p.Cap>0 && flat){face=p.Cap;turf=!p.SnowTop&&(!p.Stone || p.Hill || p.Style==Surface.Moss);}
+                            else if(p.Cap>0 && flat){face=p.Cap;turf=!p.SnowTop&&(!p.Stone || p.Meadow || p.Hill || p.Style==Surface.Moss);}
                             else if(Sandy(p.Style)){
                                 float sun=(dx-dz)/MathF.Sqrt(1+slope);
                                 face=Blend(face,sun>0?0xffefb9:0xb26654,Math.Abs(sun)*.38f);
                             }
                             else if(p.Stone){
                                 float sun=(dx-dz)/MathF.Sqrt(1+slope);
-                                face=Blend(face,sun>0?0xf6efff:0x57437e,Math.Min(.16f,Math.Abs(sun)*.15f));
+                                face=Blend(face,sun>0?0xf6efff:0x57437e,Math.Min(.32f,Math.Abs(sun)*.28f));
                             }
                         }
                         for(int j=low;j<=high;j++)for(int i=left;i<=right;i++){
@@ -335,6 +335,9 @@ namespace SlimeCorralSpawn.CustomSlimes
                     float patch=noise[x]*.0012f+noise[y]*.0008f+noise[(x/2+y)%N]*.001f;
                     color=Blend(color,patch>0?0xfffac2:shade,Math.Abs(patch));
                     float border=1-Math.Min(1,inset[k]/30f);
+                    int r=color>>16&255,g=color>>8&255,b=color&255;
+                    int trim=g>=r && g>=b?0x088898:b>r?0x494698:0xa24076;
+                    color=Blend(color,Blend(color,trim,.77f),border*border);
                     shadow+=.23f*border*border;
                     if(inset[k]==0)rim=.22f;
                     float ledge=Math.Max(Math.Max(Rise(-1),Rise(1)),Math.Max(Rise(N),Rise(-N)));
@@ -349,7 +352,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                 if(rock){
                     float inner=inset[k]/96f;
                     float wash=inner*inner*(3-2*inner);
-                    color=Blend(color,0xf7f5ff,ridges[k]?.08f*wash:.38f*wash);
+                    color=Blend(color,0xf7f5ff,ridges[k]?.04f*wash:.13f*wash);
                     float border=1-Math.Min(1,inset[k]/59f);
                     shadow+=.24f*border*border;
                     if(border>0){
@@ -359,11 +362,11 @@ namespace SlimeCorralSpawn.CustomSlimes
                         if(corners==2)shadow+=.13f*border;
                     }
                     float crease=Rise(3)+Rise(-3)+Rise(3*N)+Rise(-3*N);
-                    if(crease>.33f && !ridges[k])rim=Math.Max(rim,Math.Min(.22f,(crease-.33f)*.19f));
-                    if(crease<-.36f && !ridges[k])light=Math.Min(.12f,-crease*.1f);
+                    if(crease>.33f)rim=Math.Max(rim,Math.Min(.22f,(crease-.33f)*.19f));
+                    if(crease<-.36f)light=Math.Min(.12f,-crease*.1f);
                     float fold=Rise(1)+Rise(-1)+Rise(N)+Rise(-N);
-                    if(fold>.26f && !ridges[k])rim=Math.Max(rim,.31f);
-                    if(fold<-.24f && !ridges[k])light=.11f;
+                    if(fold>.26f)rim=Math.Max(rim,.31f);
+                    if(fold<-.24f)light=.11f;
                     if(edge)color=Blend(color,0xa8a1cd,.45f);
                 }
                 if(plants[k]!=0 && ground[k]!=0)color=Blend(ground[k],color,plants[k]==1?.63f:.89f);

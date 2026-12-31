@@ -246,7 +246,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                 var previous=c.Model;
                 c.Model=m;
                 if(m==null)continue;
-                c.Caption.text=FriendlyName(m.DisplayName);
+                c.Caption.text=FriendlyName(ModelLabels.Get(m));
                 bool fav=SceneFavorites.Is(m);
                 c.Star.text=fav?"-":"+";
                 var star=c.Star.GetComponentInParent<UnityEngine.UI.Button>();
@@ -288,9 +288,11 @@ namespace SlimeCorralSpawn.CustomSlimes
                 foreach(var cell in Cells)
                 {
                     if(cell?.Model==null)continue;
+                    string translated=FriendlyName(ModelLabels.Get(cell.Model));
+                    if(cell.Caption.text!=translated)cell.Caption.text=translated;
                     if(_focus==cell.Root)focused=cell;
                     if(!preferFocus && mouse!=null && RectTransformUtility.RectangleContainsScreenPoint(cell.Root,point,null))
-                    {focused=cell;break;}
+                    {focused=cell;}
                 }
                 var caption=focused?.Model!=null?focused.Caption.text:_range;
                 if(_resultLabel.text!=caption)_resultLabel.text=caption;

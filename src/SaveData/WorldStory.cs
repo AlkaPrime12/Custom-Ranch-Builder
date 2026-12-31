@@ -133,13 +133,26 @@ namespace SlimeCorralSpawn.SaveData
         public string Item {get;set;}
         public int Amount {get;set;}=1;
         public int Dispensed {get;set;}
+        public Dictionary<string,int> Items {get;set;}=new();
+        public string[] Blueprints {get;set;}=Array.Empty<string>();
+        internal IEnumerable<KeyValuePair<string,int>> Rewards(){
+            if(Item!=null)yield return new(Item,Amount);
+            foreach(var reward in Items)yield return reward;
+        }
+        internal IEnumerable<string> Plans(){
+            if(Blueprint!=null)yield return Blueprint;
+            foreach(var id in Blueprints)yield return id;
+        }
         internal static bool ValidId(string id)=>Guid.TryParseExact(id,"N",out _) ||
             id is {Length:>=49 and <=53} && id.StartsWith("area_encounter_",StringComparison.Ordinal) &&
             Guid.TryParseExact(id.Substring(15,32),"N",out _) && id[47]=='_' && int.TryParse(id[48..],out int i) && i>0;
         internal bool Valid()=>ValidId(Id) && Position?.Length==3 && Position.All(float.IsFinite) &&
-            float.IsFinite(Yaw) && Fed>=0 && Amount is >=1 and <=20 && Dispensed>=0 && Dispensed<=Amount && (Gordo!=null
-                ? WorldStory.Valid(Gordo,200) && Item==null && Blueprint==null && MissionId==null
-                : (Item!=null || Blueprint!=null) && (Item==null || WorldStory.Valid(Item,200)) &&
+            float.IsFinite(Yaw) && Fed>=0 && Amount is >=1 and <=20 && Dispensed>=0 && Items is {Count:<=32} &&
+            Blueprints is {Length:<=64} && Items.All(p=>WorldStory.Valid(p.Key,200) && p.Key!=Item && p.Value is >=1 and <=20) &&
+            Blueprints.All(p=>WorldStory.Valid(p,200) && p!=Blueprint) && Blueprints.Distinct().Count()==Blueprints.Length &&
+            Dispensed<=Rewards().Sum(p=>p.Value) && (Gordo!=null
+                ? WorldStory.Valid(Gordo,200) && Item==null && Blueprint==null && MissionId==null && Items.Count+Blueprints.Length==0
+                : (Item!=null || Blueprint!=null || Items.Count+Blueprints.Length>0) && (Item==null || WorldStory.Valid(Item,200)) &&
                 (Blueprint==null || WorldStory.Valid(Blueprint,200)) && (MissionId==null || Guid.TryParseExact(MissionId,"N",out _)));
         internal bool Available(AreaZoneSaveEntry zone){
             if(MissionId==null)return true;

@@ -73,6 +73,11 @@ namespace SlimeCorralSpawn.Placement
         private static readonly HashSet<int> _kicked = new HashSet<int>();        // 1er drop ya adelantado
         private static readonly Dictionary<int, float> _lastReanchor = new Dictionary<int, float>();
 
+        internal static void WorldChanged(){
+            _gardens.Clear();
+            _nextScan=0;
+            _dropTick=0;
+        }
         internal static void Update()
         {
             if (Starlight.Networking.Multiplayer.IsActive || !RealPlotFactory.ContextReady())

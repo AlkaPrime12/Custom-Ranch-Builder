@@ -12,13 +12,15 @@ namespace SlimeCorralSpawn.CustomSlimes
     internal static partial class RanchScreen
     {
         static int encounterTab,encounterPage,quantity,linked,filter;
-        static Choice species,loot,plan;
+        static Choice species,loot;
+        static readonly Dictionary<string,int> podItems=new();
+        static readonly HashSet<string> podPlans=new();
         static List<Choice> options;
         static AreaZoneSaveEntry editZone;
         static string deleting;
         static void OpenEncounters(){
             editZone=MissionRegions.Here;
-            quantity=1;linked=-1;filter=0;species=loot=plan=null;
+            quantity=1;linked=-1;filter=0;species=loot=null;podItems.Clear();podPlans.Clear();
             EncounterTab(0);
         }
         static void EncounterTab(int tab){
@@ -33,7 +35,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             }
             if(tab==1)options=MissionItems.Catalog();
             if(tab==2)foreach(var g in Gadgets.GadgetFactory.GetCatalog()){
-                if(g.Def==null || g.Def.Icon==null)continue;
+                if(g.Def==null || string.IsNullOrWhiteSpace(g.Id))continue;
                 options.Add(new(g.Id,MissionItems.Name(g.Def,g.Display),g.Def.Icon,0));
             }
             Render(Page.Encounters);
@@ -73,6 +75,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                     string name=e.Gordo==null?T("Cápsula","Pod"):MissionItems.Name(t,e.Gordo);
                     if(e.Item!=null)name+="  ·  "+e.Amount+" × "+MissionItems.Name(MissionItems.Resolve(e.Item),e.Item);
                     if(e.Blueprint!=null)name+="  +  "+(Gadgets.GadgetFactory.FindById(e.Blueprint)?.Display??e.Blueprint);
+                    if(e.Items.Count+e.Blueprints.Length>0)name+="   ·   "+e.Items.Values.Sum()+" × "+titles[1]+"   +   "+e.Blueprints.Length+" × "+titles[2];
                     var m=e.MissionId==null?null:editZone?.Story?.Missions.Find(x=>x.LinkId==e.MissionId);
                     float distance=Vector3.Distance(OceanWorlds.PlayerPosition??Vector3.zero,WorldEncounters.At(e));
                     Text(name,-128,y+20,806,46,21,true);
@@ -89,20 +92,29 @@ namespace SlimeCorralSpawn.CustomSlimes
             for(int i=0;i<9 && encounterPage*9+i<choices.Count;i++){
                 var item=choices[encounterPage*9+i];
                 int x=(i%3-1)*365,y=124-i/3*95;
-                var selected=gordo?species:encounterTab==1?loot:plan;
+                bool selected=gordo?species?.Id==item.Id:encounterTab==1?podItems.ContainsKey(item.Id):podPlans.Contains(item.Id);
                 Button("",x,y,350,85,()=>{
-                    var pick=selected?.Id==item.Id?null:item;
-                    if(gordo)species=pick;else if(encounterTab==1)loot=pick;else plan=pick;
+                    if(gordo)species=selected?null:item;
+                    else if(encounterTab==1){
+                        if(selected && loot?.Id==item.Id){podItems.Remove(item.Id);loot=null;}
+                        else if(selected || podItems.Count<32){
+                            loot=item;
+                            if(selected)quantity=podItems[item.Id];
+                            else podItems[item.Id]=quantity=1;
+                        }
+                    }else if(selected)podPlans.Remove(item.Id);
+                    else if(podPlans.Count<64)podPlans.Add(item.Id);
                     Refresh();
-                },selected?.Id!=item.Id);
-                SpriteIcon(item.Icon,x-130,y,60);
-                Text(item.Name,x+36,y,250,73,18);
+                },!selected);
+                if(item.Icon!=null)SpriteIcon(item.Icon,x-130,y,60);
+                Text((selected && encounterTab==1?podItems[item.Id]+" × ":"")+item.Name,x+36,y,250,73,18);
             }
             if(choices.Count==0)Text(T("Sin opciones disponibles.","No options available."),0,21,920,60);
             if(!gordo){
                 Text(loot?.Name??T("Sin contenido","No items"),-370,-163,341,48,20);
-                SliderAt("PodAmount",-31,-163,275,1,20,quantity,x=>quantity=(int)x);
-                Text(plan?.Name??T("Sin plano","No blueprint"),310,-163,435,48,20);
+                if(loot!=null)SliderAt("PodAmount",-43,-163,230,1,20,quantity,x=>podItems[loot.Id]=quantity=(int)x);
+                Text(titles[1]+" "+podItems.Count+"/32  ·  "+titles[2]+" "+podPlans.Count+"/64",248,-163,332,48,17);
+                Button(T("Vaciar","Clear"),482,-163,118,48,()=>{podItems.Clear();podPlans.Clear();loot=null;Refresh();},true);
                 var missions=editZone?.Story?.Missions;
                 int n=missions?.Count??0;
                 if(linked>=n)linked=-1;
@@ -114,7 +126,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             }else Text(species?.Name??T("Elegí un Gordo","Choose a Gordo"),0,-202,999,65,26);
             Button(gordo?T("Colocar Gordo","Place Gordo"):T("Colocar cápsula","Place pod"),0,-337,920,69,PlaceEncounter);
             _status=Text(gordo?T("Apuntá al suelo. Clic o A confirma. Clic derecho o B cancela.","Aim at the ground. Click or A to confirm. Right click or B to cancel."):
-                T("Podés combinar un plano y objetos en la misma cápsula. Se coloca a 3 m.","Combine a blueprint and items in one pod. Placed 3 m ahead."),0,-410,1085,56,18);
+                T("Elegí objetos y planos. Volvé a pulsar la selección para quitarla.","Choose items and blueprints. Click the active selection again to remove it."),0,-410,1085,56,18);
         }
 
         static void PlaceEncounter(){
@@ -122,7 +134,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             var cam=ModEntry.GetMainCamera();
             if(Multiplayer.IsClient || ModDataManager.IsGuest || !ModDataManager.HasLoadedSlot() || cam==null ||
                 OceanWorlds.PlayerPosition is not Vector3 pos || MissionRegions.At(pos)!=editZone)return;
-            if(gordo?species==null:plan==null && loot==null){
+            if(gordo?species==null:podPlans.Count+podItems.Count==0){
                 _status.text=T("Elegí una especie o una recompensa.","Select a species or a reward.");return;
             }
             if(gordo){
@@ -141,7 +153,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             var e=new Encounter{Position=new[]{hit.point.x,hit.point.y,hit.point.z},Yaw=yaw+180};
             if(gordo)e.Gordo=species.Id;
             else{
-                e.Item=loot?.Id;e.Amount=quantity;e.Blueprint=plan?.Id;
+                e.Items=new(podItems);e.Blueprints=podPlans.ToArray();
                 if(linked>=0){
                     var missions=editZone.Story.Missions;
                     if(missions[linked].LinkId==null){

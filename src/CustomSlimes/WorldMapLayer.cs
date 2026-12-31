@@ -99,7 +99,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             if(ready.TryGetValue(id,out var previous))return previous;
             var pieces=new List<WorldChart.Footprint>();
             float sea=0;
-            try{sea=OceanWorlds.WaterLevel;}catch(Exception e){ModEntry.LogErrorOnce("Chart.Sea",e);}
+            try{sea=OceanWorlds.LevelFor(z);}catch(Exception e){ModEntry.LogErrorOnce("Chart.Sea",e);}
             bool local=localTiles.TryGetValue(z,out var data);
             if(!local)data=ModDataManager.GetCurrentData();
             // The save is complete even while scene cells are still being restored.
@@ -263,6 +263,13 @@ namespace SlimeCorralSpawn.CustomSlimes
             var point=content.TransformPoint(Rect.NormalizedToPoint(content.rect,Rect.PointToNormalized(world,pos)));
             content.anchoredPosition+=(Vector2)content.parent.InverseTransformVector(target-point);
         }
+        static void FitChart(){
+            if(!image)return;
+            var span=new Vector2(detailSpan/width,detailSpan/height);
+            image.rectTransform.anchorMin=(Vector2.one-span)*.5f;
+            image.rectTransform.anchorMax=(Vector2.one+span)*.5f;
+            image.rectTransform.offsetMin=image.rectTransform.offsetMax=Vector2.zero;
+        }
         static void Open(AreaZoneSaveEntry z,MapUI screen,Vector2 pos){
             var model=screen._viewModel;
             if(model==null || model._fullMapRect.width==0 || model._fullMapRect.height==0)return;
@@ -294,7 +301,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             foreach(var e in data.Encounters)if(WorldEncounters.Inside(e,z) && e.Available(z))
                 extent=Mathf.Max(extent,Math.Abs(e.Position[0]-center.x)+12,Math.Abs(e.Position[2]-center.y)+12);
             // Allocate the full land texture to the build, independent of the ocean and zoom.
-            width=Mathf.Clamp(Mathf.Ceil(extent/64)*64*4.65f,310,1536)*4.5f*Mathf.Max(1,aspect);
+            width=Mathf.Clamp(extent*5.2f,620f,2150f)*Mathf.Max(1,aspect);
             const float verticalSpan=1.22f;
             height=width/aspect*verticalSpan;
             ui=screen;zone=z;vm=model;map=current;visibleRevision=revision;
@@ -303,7 +310,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             if(model!=null){
                 oldWorld=vm._worldRect;oldAnchor=vm._mapAnchor;oldArea=vm._mapRect;
                 oldZoom=vm.MapZoom;
-                vm.SetMapZoom(.42f);
+                vm.SetMapZoom(.54f);
                 if(Mathf.Abs(full.width)>.01f && Mathf.Abs(full.height)>.01f)
                     vm._mapRect=new Rect(Mathf.Min(full.xMin,full.xMax),full.center.y-Math.Abs(full.height)*verticalSpan*.5f,
                         Math.Abs(full.width),Math.Abs(full.height)*verticalSpan);
@@ -327,6 +334,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             StartMotion();
             chartKey=TextureKey(CacheId(z),detailSpan,detailSpan);
             RestoreChart(chartKey,image);
+            FitChart();
             if(charts.TryGetValue(chartKey,out var previous))texture=previous.tex;
             title=ui._mapNameLabel?.GetComponentInChildren<TextMeshProUGUI>(true);
             if(title!=null)savedTitle=title.text;
@@ -354,6 +362,7 @@ namespace SlimeCorralSpawn.CustomSlimes
         }
         internal static void Close(){
             CloseExpansions();
+            CloseFog();
             if(!changed)return;
             changed=false;
             surveysInProgress=null;
@@ -456,7 +465,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             // Opening M pauses simulation. A restored player may already be inside
             // a custom world before OceanWorlds.Tick can activate its environment.
             var position=controller!=null?controller.Position:actor.transform.position;
-            var z=OceanWorlds.Current(position)??OceanWorlds.Environment;
+            var z=OceanWorlds.Current(position);
             // Coalesce attachment bursts while a peer is editing. Keep the last
             // complete image visible until the replacement is uploaded.
             if(observedRevision!=revision){observedRevision=revision;refreshAfter=now+.3f;}
@@ -495,14 +504,14 @@ namespace SlimeCorralSpawn.CustomSlimes
             if(draw!=null&&draw.IsCompleted){
                 var task=draw;draw=null;
                 texture=Upload(chartKey,task,chartSignature,WorldChart.N);
-                var span=new Vector2(detailSpan/width,detailSpan/height);
-                image.rectTransform.anchorMin=(Vector2.one-span)*.5f;
-                image.rectTransform.anchorMax=(Vector2.one+span)*.5f;
+                FitChart();
                 image.texture=texture;image.color=Color.white;
                 ModEntry.LogInfo("[WorldMap] "+z.Name+" · "+shapes.Count+" formas, "+pins.Count+" marcadores");
             }
             if(surveysInProgress!=null && surveysInProgress.FinishSlice() && draw==null){
                 surveysInProgress=null;
+                detailSpan=LandSpan(shapes);
+                chartKey=TextureKey(CacheId(zone),detailSpan,detailSpan);
                 Paint(SafeSky(z));
             }
             if(now>=check){

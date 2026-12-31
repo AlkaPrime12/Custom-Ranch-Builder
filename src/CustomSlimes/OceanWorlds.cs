@@ -22,15 +22,23 @@ namespace SlimeCorralSpawn.CustomSlimes
         private static OceanManager _nativeOcean;
         private static Il2Cpp.ReflectionFollowCamera _reflection;
         private static bool _nativeCoverage;
-        internal static float WaterLevel {
+        private const float IslandHeight=1.15f;
+        private static float NativeWaterLevel {
             get {
                 if(!_reflection)_reflection=Object.FindObjectOfType<Il2Cpp.ReflectionFollowCamera>();
                 float y=_reflection?_reflection._waterLevel:0f;
                 return float.IsFinite(y)?y:0f;
             }
         }
-        // The editor's build origin is elevated. It is not a second water level.
-        // Only extend the lower ocean where native LOD tiles do not reach the studio.
+        // Raise the studio ocean for original starter islands without moving saved objects.
+        internal static float IslandWater(float native,float floor){
+            float height=floor-native;
+            return Math.Abs(height-3.5f)<.1f ? floor-IslandHeight : native;
+        }
+        internal static float LevelFor(AreaZoneSaveEntry zone){
+            float native=NativeWaterLevel;
+            return zone is {CustomWorld:true,Origin:{Length:3}} ? IslandWater(native,zone.Origin[1]):native;
+        }
         private static void LocateSea(Vector3 origin)
         {
             if(!_nativeOcean)_nativeOcean=Object.FindObjectOfType<OceanManager>();
@@ -44,11 +52,12 @@ namespace SlimeCorralSpawn.CustomSlimes
                 }
                 return false;
             }
-            _nativeCoverage=_nativeOcean && (Covers(_nativeOcean._oceanMaterialGroupLod0) ||
+            float native=NativeWaterLevel,level=IslandWater(native,origin.y);
+            _nativeCoverage=level==native && _nativeOcean && (Covers(_nativeOcean._oceanMaterialGroupLod0) ||
                 Covers(_nativeOcean._oceanMaterialGroupLod1) || Covers(_nativeOcean._oceanMaterialGroupLod2) ||
                 Covers(_nativeOcean._oceanMaterialGroupLod3));
             if(_sea){
-                _sea.transform.position=new Vector3(origin.x,WaterLevel-.05f,origin.z);
+                _sea.transform.position=new Vector3(origin.x,level-.05f,origin.z);
                 ShowSea(InWorld);
             }
         }
@@ -157,10 +166,10 @@ namespace SlimeCorralSpawn.CustomSlimes
             var previous=WorldPortals.Link;
             if(WorldPortals.Ready&&previous!=null&&previous.Id==link.Id&&previous.Ranch.SequenceEqual(link.Ranch)&&
                 previous.World.SequenceEqual(link.World)&&previous.Direction.SequenceEqual(link.Direction)){
-                WorldPortals.UpdateSky(place.WorldSky);
+                WorldPortals.UpdateSky(SkyAt(place));
                 return;
             }
-            var map=new AreaMapPackage{Id=place.PackageId,Name=place.Name,CustomWorld=true,WorldSky=place.WorldSky,WorldSea=place.WorldSea};
+            var map=new AreaMapPackage{Id=place.PackageId,Name=place.Name,CustomWorld=true,WorldSky=place.WorldSky,WorldNightSky=place.WorldNightSky,WorldSea=place.WorldSea};
             WorldPortals.Bind(map,ranch,-fwd,world,fwd);
             StructureManager.RefreshRestore();SceneBuilderManager.RequestSpawnRebuild();
         }
@@ -172,13 +181,27 @@ namespace SlimeCorralSpawn.CustomSlimes
             SceneBuilderManager.RequestSpawnRebuild();
             if(!InWorld && _sea!=null)Object.Destroy(_sea);
         }
-        internal static int Sky => _live?.WorldSky ?? 0;
+        internal static int Sky => SkyAt(_live);
+        internal static int BlendSky(int day,int night,float hour){
+            if(night==0)return day;
+            float t=Math.Clamp((Math.Abs(hour-12)-4.5f)/3f,0,1);
+            t=t*t*(3-2*t);
+            return WorldChart.Blend(day==0?0x78cfff:day,night,t);
+        }
+        static int SkyAt(AreaZoneSaveEntry z)=>z==null?0:z.WorldNightSky==0?z.WorldSky:
+            BlendSky(z.WorldSky,z.WorldNightSky,Il2Cpp.SceneContext.Instance?.TimeDirector?.CurrHour()??12);
+        internal static void SetNight(int rgb){
+            if(!CanAuthor)return;
+            _live.WorldNightSky=rgb;
+            WorldPortals.UpdateSky(Sky);
+            ModDataManager.ForceSave();
+        }
         internal static void SetSky(int rgb)
         {
             if (!CanAuthor) return;
             _live.WorldSky = rgb;
-            WorldPortals.UpdateSky(rgb);
-            WorldSky.Apply(ModEntry.GetMainCamera(), rgb);
+            WorldPortals.UpdateSky(Sky);
+            WorldSky.Apply(ModEntry.GetMainCamera(), Sky);
             ModDataManager.ForceSave();
         }
         private static AreaZoneSaveEntry _live;
@@ -249,7 +272,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             Vector3 ranch = Ground(player.Position + fwd * 4.2f, player.Position);
             Vector3 world = Origin(place) - fwd * 7f;
             world.y = Origin(place).y;
-            map.WorldSky = place.WorldSky;
+            map.WorldSky = place.WorldSky; map.WorldNightSky = place.WorldNightSky;
             _previewOrigin=Origin(place);
             _previewSea=place.WorldSea;
             if(_sea!=null)LocateSea(_previewOrigin);
@@ -296,7 +319,8 @@ namespace SlimeCorralSpawn.CustomSlimes
             map.CustomWorld = true;
             map.Story=world.Story?.Snapshot()??new WorldStory();
             if(world.Published)map.Story.Validate(true);
-            map.WorldSky = world.WorldSky;
+            map.Districts=MapDistrict.Fresh(world.Districts);
+            map.WorldSky = world.WorldSky; map.WorldNightSky = world.WorldNightSky;
             map.WorldSea = world.WorldSea;
             map.CloudTint=world.CloudTint; map.SunTint=world.SunTint; map.MoonTint=world.MoonTint;
             map.SunSize=world.SunSize; map.MoonSize=world.MoonSize; map.Weather=world.Weather?.Snapshot();
@@ -323,16 +347,19 @@ namespace SlimeCorralSpawn.CustomSlimes
             if (place == null)
             {
                 // Persist the host's choice. Existing packages keep their exact saved coordinates.
-                float elevation=WaterLevel+3.5f;
+                float elevation=NativeWaterLevel+IslandHeight;
                 for (int i = 0; i < 256; i++)
                 {
-                    float angle=(i%20 + (i/20)*.5f)*Mathf.PI/10;
-                    float radius=8192+2304*(i/20);
+                    int ring=0,index=i;
+                    while(index>=12+ring*6){index-=12+ring*6;ring++;}
+                    float angle=(index+ring*.5f)*Mathf.PI*2/(12+ring*6);
+                    float radius=15360+8192*ring;
                     var center = new Vector3(Mathf.Round(Mathf.Cos(angle)*radius),elevation,Mathf.Round(Mathf.Sin(angle)*radius));
                     if (data.AreaZones.Any(z => {
                         if(z?.Origin?.Length!=3)return false;
                         float dx=z.Origin[0]-center.x,dz=z.Origin[2]-center.z;
-                        float gap=2048+(z.Size?.Length==3?Mathf.Max(z.Size[0],z.Size[2])*.5f:0);
+                        float gap=7544+(z.Size?.Length==3?Mathf.Max(z.Size[0],z.Size[2])*.5f:0);
+                        gap=Mathf.Max(7800,gap);
                         return dx*dx+dz*dz<gap*gap;
                     })) continue;
                     var request = AreaMapService.Review(map, center);
@@ -416,7 +443,13 @@ namespace SlimeCorralSpawn.CustomSlimes
             }
             starterRoot=null;starterRetry=0;
             _live = next;
+            WorldMapLayer.Close();
+            MapNodes.Reset();
             WorldMapLayer.WorldChanged(next);
+            BoxSelection.Cancel();
+            SceneSelection.Clear();
+            Physics.SyncTransforms();
+            Placement.GardenDriver.WorldChanged();
             SurfaceGrass.PortalChanged();
             ShowSea(InWorld);
             var cam = ModEntry.GetMainCamera();
@@ -479,11 +512,44 @@ namespace SlimeCorralSpawn.CustomSlimes
             starterRetry=now+5;
         }
 
+        static string knockoutSlot;
+        static float recoverySince;
+        internal static void Knockout(){
+            if(!ModDataManager.HasLoadedSlot() || PlayerPosition is not Vector3 p || Current(p)==null)return;
+            knockoutSlot=ModDataManager.CurrentSlotId;
+            _destination=null;
+            recoverySince=0;
+        }
+        static bool Recover(Controller player,float now){
+            if(knockoutSlot==null)return false;
+            if(knockoutSlot!=ModDataManager.CurrentSlotId){knockoutSlot=null;return false;}
+            WorldPortals.Arm();
+            if(Time.timeScale<=0 || Il2Cpp.SceneContext.Instance?.GameModel?.expectingPush!=false){
+                recoverySince=0;return true;
+            }
+            if(recoverySince==0)recoverySince=now;
+            if(now-recoverySince<1)return true;
+            var state=player.GetComponentInParent<Il2Cpp.PlayerState>()??Object.FindObjectOfType<Il2Cpp.PlayerState>();
+            if(state==null || state.GetCurrHealth()<=0){recoverySince=now;return true;}
+            knockoutSlot=null;
+            if(Current(player.Position)==null){ApplyBubble(player.Position);return false;}
+            if(!WorldPortals.TryRanchExit(out var home)){
+                if(ModDataManager.GetCurrentData()?.WorldReturn is not {Length:3} r)return false;
+                home=new Vector3(r[0],r[1],r[2]);
+            }
+            if(!float.IsFinite(home.sqrMagnitude) || Current(home)!=null)return false;
+            PlacedCellStreamer.PreloadAround(home,140);
+            Warp(player,home);
+            return true;
+        }
+
         internal static void Tick()
         {
             float now = Time.realtimeSinceStartup;
             if (!ModDataManager.HasLoadedSlot() || !CursorGuard.InGameplay)
             {
+                recoverySince=0;
+                if(!ModDataManager.HasLoadedSlot())knockoutSlot=null;
                 _destination = null;
                 WorldSky.Restore();
                 _home = null;
@@ -509,6 +575,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             }
             var player = Player;
             if (player == null) return;
+            if(Recover(player,now))return;
             // Explicit rescue on cold load only. Never move a connected player or edit the save.
             if (StartupTrace.Warming && _destination==null && !Starlight.Networking.Multiplayer.IsActive &&
                 !ModDataManager.IsGuest && Application.isFocused && InputHelper.GetKey(KeyCode.F8) &&
@@ -551,14 +618,15 @@ namespace SlimeCorralSpawn.CustomSlimes
                 var destination=ModDataManager.GetCurrentData()?.AreaZones?.FirstOrDefault(z=>z?.CustomWorld==true&&z.PackageId==link.Id);
                 if(destination==null)RemovePortal();
                 else{
-                    WorldPortals.UpdateSky(destination.WorldSky);
+                    WorldPortals.UpdateSky(SkyAt(destination));
                     if(_previewSea!=destination.WorldSea){
                         _previewSea=destination.WorldSea;
                         if(!InWorld)PaintSea(_previewSea);
                     }
                 }
             }
-            WorldPortals.Tick(player.Position);
+            if(MapNodes.Placing)WorldPortals.Arm();
+            else WorldPortals.Tick(player.Position);
             if (now < _next) return;
             _next = now + 0.4f;
             ApplyBubble(player.Position);
@@ -575,7 +643,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             }
             var waterOrigin=InWorld?Origin(_live):_previewOrigin;
             LocateSea(waterOrigin);
-            if (_live != null && player.Position.y < WaterLevel - 2.4f && !_destination.HasValue)
+            if (_live != null && !SceneBuilderTool.IsFreeCamActive && player.Position.y < LevelFor(_live) - 2.4f && !_destination.HasValue)
             {
                 // Let SR2 own the knockout, inventory rules and ranch respawn.
                 var state=Object.FindObjectOfType<Il2Cpp.PlayerState>();
@@ -609,7 +677,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                 if(water!=null)renderer.sharedMaterial=water;
                 PaintSea(InWorld?Sea:_previewSea);
             }
-            _sea.transform.position=new Vector3(waterOrigin.x,WaterLevel-.05f,waterOrigin.z);
+            _sea.transform.position=new Vector3(waterOrigin.x,IslandWater(NativeWaterLevel,waterOrigin.y)-.05f,waterOrigin.z);
         }
     }
 }

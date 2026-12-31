@@ -35,32 +35,53 @@ namespace SlimeCorralSpawn.CustomSlimes
         internal static Vector3 At(AreaZoneSaveEntry z,WorldStation s)=>
             new(z.Origin[0]+s.X,z.Origin[1]+s.Y,z.Origin[2]+s.Z);
         internal static bool InRange(AreaZoneSaveEntry z,string id,Vector3 p){
-            if(id==null)return true; // 2.5.0 letters
+            if(id==null)return true; // Legacy letters
             var s=z.Story?.Stations.Find(i=>i.Id==id);
             return s!=null && (At(z,s)+Vector3.up-p).sqrMagnitude<Mathf.Pow(4f+3.4f*s.Scale,2);
         }
         static bool Usable(Vector3 v)=>float.IsFinite(v.sqrMagnitude);
-        internal static GameObject Visual(Transform source){
+        internal static void ReleaseShell(GameObject shell){
+            if(!shell)return;
+            foreach(var filter in shell.GetComponentsInChildren<MeshFilter>(true)){
+                var mesh=filter.sharedMesh;
+                if(mesh && mesh.name=="CRB.BakedShell")Object.Destroy(mesh);
+            }
+            Object.Destroy(shell);
+        }
+        internal static GameObject Visual(Transform source,bool treasure=false){
             var b=source.lossyScale;
             if(!Usable(b) || Mathf.Abs(b.x)<.0001f || Mathf.Abs(b.y)<.0001f || Mathf.Abs(b.z)<.0001f)return null;
             var result=new GameObject("CRB.Visual."+source.name);
             result.SetActive(false);
             Object.DontDestroyOnLoad(result);
             int count=0;
-            foreach(var r in source.GetComponentsInChildren<MeshRenderer>(true)){
-                var filter=r.GetComponent<MeshFilter>();
-                if(filter==null || filter.sharedMesh==null || !r.enabled)continue;
+            foreach(var r in source.GetComponentsInChildren<Renderer>(true)){
+                if(!treasure && !r.enabled)continue;
+                var skin=treasure?r.TryCast<SkinnedMeshRenderer>():null;
+                var mesh=skin!=null?skin.sharedMesh:r.GetComponent<MeshFilter>()?.sharedMesh;
+                if(mesh==null || mesh.vertexCount==0 || r.sharedMaterial==null)continue;
+                if(treasure && (r.name.Contains("shadow",StringComparison.OrdinalIgnoreCase) ||
+                    r.name.Contains("FX",StringComparison.OrdinalIgnoreCase)))continue;
                 // Inactive animation and FX children may have zero scale or invalid bounds.
                 var a=r.transform.lossyScale;
                 var scale=new Vector3(a.x/b.x,a.y/b.y,a.z/b.z);
                 var pos=source.InverseTransformPoint(r.transform.position);
-                if(!Usable(pos) || !Usable(scale) || scale.sqrMagnitude<1e-9f || !Usable(filter.sharedMesh.bounds.size))continue;
+                if(!Usable(pos) || !Usable(scale) || scale.sqrMagnitude<1e-9f || !Usable(mesh.bounds.size))continue;
                 var part=new GameObject("CRB.Shell");
                 part.transform.SetParent(result.transform,false);
                 part.transform.localPosition=pos;
                 part.transform.localRotation=Quaternion.Inverse(source.rotation)*r.transform.rotation;
                 part.transform.localScale=scale;
-                part.AddComponent<MeshFilter>().sharedMesh=filter.sharedMesh;
+                if(skin!=null){
+                    var baked=new Mesh{name="CRB.BakedShell"};
+                    try{
+                        skin.BakeMesh(baked);
+                        baked.RecalculateBounds();
+                        if(baked.vertexCount>0 && baked.bounds.size.sqrMagnitude>.001f)mesh=baked;
+                        else Object.Destroy(baked);
+                    }catch{Object.Destroy(baked);}
+                }
+                part.AddComponent<MeshFilter>().sharedMesh=mesh;
                 part.AddComponent<MeshRenderer>().sharedMaterials=r.sharedMaterials;
                 count++;
             }

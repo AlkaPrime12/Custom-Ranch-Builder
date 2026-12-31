@@ -1203,8 +1203,8 @@ namespace SlimeCorralSpawn.SceneBuilder
 
         /// <summary>Fallback de selección para modelos SIN collider (vegetación): el colocado cuyo bounding-box de
         /// renderers cruza el rayo de la mira y está más cerca. Así también se pueden agarrar plantas.</summary>
-        public static PlacedRef FindPlacedByRayBounds(Ray ray,int liquid=0) =>
-            ToRef(PlacedSceneRenderBudget.FindByRay(ray, 150f,liquid));
+        public static PlacedRef FindPlacedByRayBounds(Ray ray,int liquid=0,float distance=500f) =>
+            ToRef(PlacedSceneRenderBudget.FindByRay(ray,distance,liquid));
 
         /// <summary>Quita la vegetación (plantas/pasto/agua colocados por el jugador) cuya posición cae dentro de la
         /// caja dada. Lo usa la colocación de plots para limpiar la vegetación de abajo.</summary>

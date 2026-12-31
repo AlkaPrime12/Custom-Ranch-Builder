@@ -39,7 +39,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                 if(path!=null)SaveSheet(path,saved);
                 return saved;
             }
-            string file=PathFor(FormattableString.Invariant($"v14|{first.Source}|{w:R}|{h:R}|{n}|{first.Sea:R}"))+".layer";
+            string file=PathFor(FormattableString.Invariant($"v15|{first.Source}|{w:R}|{h:R}|{n}|{first.Sea:R}"))+".layer";
             long score=0;
             uint appearance=2166136261u;
             foreach(var p in group)if(p.Indices!=null){
@@ -60,7 +60,8 @@ namespace SlimeCorralSpawn.CustomSlimes
                     string legacy=PathFor(FormattableString.Invariant($"{first.Source}|{w:R}|{h:R}|{n}|{first.Sea:R}"))+".layer";
                     string previous=PathFor(FormattableString.Invariant($"v12|{first.Source}|{w:R}|{h:R}|{n}|{first.Sea:R}"))+".layer";
                     string v13=PathFor(FormattableString.Invariant($"v13|{first.Source}|{w:R}|{h:R}|{n}|{first.Sea:R}"))+".layer";
-                    return ReadSheet(v13,n*n,true,out _)??ReadSheet(previous,n*n,true,out _)??ReadSheet(legacy,n*n,true,out _)??result;
+                    string v14=PathFor(FormattableString.Invariant($"v14|{first.Source}|{w:R}|{h:R}|{n}|{first.Sea:R}"))+".layer";
+                    return ReadSheet(v14,n*n,true,out _)??ReadSheet(v13,n*n,true,out _)??ReadSheet(previous,n*n,true,out _)??ReadSheet(legacy,n*n,true,out _)??result;
                 }
                 foreach(var p in group)if(p.Indices!=null)project(p,result);
                 FinishProjection(group,result,n,w,h);
@@ -74,7 +75,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             try{
                 using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
                 float[] meta={width,height,n,p.X,p.Z,p.W,p.D,p.Angle,p.Color,p.Cap,p.Depth,p.Elevation,p.Sea,
-                    p.Stone?1:0,p.Tree?1:0,p.Round?1:0,p.Points?.Length??0,p.Bush?1:0,p.Crown,p.Meadow?9:8,p.Floor?1:0,p.Crystal?1:0,p.Hill?1:0,(int)p.Style};
+                    p.Stone?1:0,p.Tree?1:0,p.Round?1:0,p.Points?.Length??0,p.Bush?1:0,p.Crown,p.Meadow?11:10,p.Floor?1:0,p.Crystal?1:0,p.Hill?1:0,(int)p.Style};
                 hash.AppendData(MemoryMarshal.AsBytes(meta.AsSpan()));
                 if(p.Points!=null)hash.AppendData(MemoryMarshal.AsBytes(p.Points.AsSpan()));
                 if(p.Indices!=null)hash.AppendData(MemoryMarshal.AsBytes(p.Indices.AsSpan()));

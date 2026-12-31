@@ -36,7 +36,7 @@ namespace SlimeCorralSpawn.CustomSlimes
         internal static int[] Atlas(string zone,List<Footprint> pieces,float width,float height,Climate sky,bool overlay,
             Task<(string hash,int[] rgb)> preload){
             var stamp=new System.Text.StringBuilder();
-            stamp.Append(FormattableString.Invariant($"15|{width:R}|{height:R}|{sky}|{overlay}"));
+            stamp.Append(FormattableString.Invariant($"16|{width:R}|{height:R}|{sky}|{overlay}"));
             var seen=new HashSet<string>();
             foreach(var p in pieces){
                 if(p.Source!=null){
@@ -95,7 +95,7 @@ namespace SlimeCorralSpawn.CustomSlimes
         static float LandSpan(List<WorldChart.Footprint> parts){
             float extent=64;
             foreach(var p in parts)extent=Math.Max(extent,Math.Max(Math.Abs(p.X)+p.W*.5f,Math.Abs(p.Z)+p.D*.5f)+16);
-            return Mathf.Ceil((extent+8)/8)*16;
+            return Mathf.Min(768,Mathf.Ceil((extent+8)/8)*16);
         }
         static void ClearPreparation(){
             attachmentsPending=false;
@@ -140,7 +140,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             }
             if(Prepared)return;
             if(!ModDataManager.IsSlotResolved || !Plots.PlotData.Registered || RanchNetwork.AwaitingInitialState ||
-                changed||expansionMap!=null||Time.timeScale==0&&!ChartStartup.Active||
+                changed||expansionMap!=null||Time.timeScale==0&&!ChartStartup.Active&&RanchScreen.MapTarget==null||
                 SceneBuilder.NativeSceneLoader.HeavyFrame||SceneBuilder.SceneBuilderManager.PrioritizingFloors)return;
             if(uploads.TryPeek(out var job) && job.pixels.IsCompleted){
                 uploads.Dequeue();
@@ -159,8 +159,10 @@ namespace SlimeCorralSpawn.CustomSlimes
                 if(now<prepareAt)return;
                 requestedRevision=revision;
                 pendingZones.Clear();preparing=null;pendingPieces=null;pendingZone=null;
+                var preview=RanchScreen.MapTarget;
+                if(preview!=null && !HasChart(preview))pendingZones.Enqueue(preview);
                 foreach(var z in ChartAreas())
-                    if(z!=null && !z.VanillaMissions && z.Origin?.Length==3 && z.Size?.Length==3 &&
+                    if(z!=null && z!=preview && !z.VanillaMissions && z.Origin?.Length==3 && z.Size?.Length==3 &&
                         (z.CustomWorld?z.Id==OceanWorlds.Environment?.Id:!OceanWorlds.InWorld) &&
                         !HasChart(z))pendingZones.Enqueue(z);
             }

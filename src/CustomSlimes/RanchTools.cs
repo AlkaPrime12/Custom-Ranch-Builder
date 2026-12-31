@@ -39,12 +39,13 @@ namespace SlimeCorralSpawn.CustomSlimes
             _ => T("Idioma y controles","Language and controls")
         };
 
-        private static RectTransform Tile(string title, string hint, int x, int y, int w, int h, Action click, int i)
+        private static RectTransform Tile(string title, string hint, int x, int y, int w, int h, Action click, int i, Sprite icon=null)
         {
-            var head = Label(title, w - 46, 53, 21, true, UIColor.TextButton);
-            head.Position = new(7, 19);
-            var caption = Label(hint, w - 46, 39, 18, true, UIColor.TextButton);
-            caption.Position = new(7, -26);
+            int offset=icon!=null?80:0;
+            var head = Label(title, w - 46-offset, 53, 21, true, UIColor.TextButton);
+            head.Position = new(7+offset/2, 19);
+            var caption = Label(hint, w - 46-offset, 39, 18, true, UIColor.TextButton);
+            caption.Position = new(7+offset/2, -26);
             var tile = Place(new ButtonUIBlueprintV01 {
                 Name = "CRB.Tile." + i, Position = new(x,y), Size = new(w,h), CornerRadius = 20,
                 ButtonColors = UIColorBlock.AlternativeButtons, OnClick = () => {
@@ -54,6 +55,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                     head, caption
                 }
             });
+            if(icon!=null)SpriteIcon(icon,x-w/2+54,y,75);
             var shadow = tile.gameObject.AddComponent<Shadow>();
             shadow.effectColor = new Color(0.11f,0.20f,0.16f,0.12f);
             shadow.effectDistance = new(0,-2 * UIBlueprint.ScaleFactor);
@@ -226,17 +228,6 @@ namespace SlimeCorralSpawn.CustomSlimes
         private static bool entireRegion;
         private static string Region(ZoneMusicCatalog.ZoneEntry zone) =>
             SceneModelLibrary.ZoneGroupId(zone.DisplayName.Replace(" ","").Replace("_",""));
-        private static string AreaLabel(ZoneMusicCatalog.ZoneEntry zone)
-        {
-            try
-            {
-                var name=Starlight.Utils.NamingEUtil.GetName(zone.Zone,false);
-                if(!string.IsNullOrWhiteSpace(name) && !name.StartsWith("No translation",StringComparison.OrdinalIgnoreCase))
-                    return name;
-            }
-            catch(Exception e){ModEntry.LogErrorOnce("Music.ZoneName",e);}
-            return zone.DisplayName;
-        }
         private static void MusicTools()
         {
             if(!ZoneMusicCatalog.Ready)ZoneMusicCatalog.Build();
@@ -309,7 +300,8 @@ namespace SlimeCorralSpawn.CustomSlimes
                         var region=groups[8*_offset+j];
                         int assigned=region.Count(z=>!string.IsNullOrEmpty(ZoneMusicOverride.GetSourceFor(z.ReferenceId)));
                         var hint=region.Count()+T(" zonas"," areas")+"    ·    "+(assigned==0?T("Original","Default"):assigned+T(" con cambios"," modified"));
-                        Tile(SceneModelLibrary.ZoneDisplay(region.Key),hint,j%2==0?-274:274,100-116*(j/2),529,103,()=>Pick(region.First(),region.Count()>1),j);
+                        Tile(SceneModelLibrary.ZoneDisplay(region.Key),hint,j%2==0?-274:274,100-116*(j/2),529,103,()=>Pick(region.First(),region.Count()>1),j,
+                            region.Select(z=>z.Zone?.Icon).FirstOrDefault(icon=>icon!=null));
                     }
                     _status.text=T("Elegí una región completa o ajustá una zona individual.","Choose a whole region or adjust a single area.");
                 }
@@ -323,7 +315,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                     {
                         var source=cycles[8*_offset+j];
                         Tile(AreaLabel(source),SceneModelLibrary.ZoneDisplay(Region(source)),j%2==0?-274:274,46-101*(j/2),529,94,
-                            ()=>ChangeZones(id=>ZoneMusicOverride.Apply(id,source.ReferenceId)),j);
+                            ()=>ChangeZones(id=>ZoneMusicOverride.Apply(id,source.ReferenceId)),j,source.Zone?.Icon);
                     }
                     _status.text=T("Las flechas cambian el destino. Cada ciclo compartido aparece una vez.","Arrows change the target. Shared cycles appear once.");
                 }

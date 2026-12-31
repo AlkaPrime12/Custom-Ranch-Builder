@@ -12,6 +12,8 @@ namespace SlimeCorralSpawn.CustomSlimes
         public string Ears { get; init; }="Base";
         public string Wings { get; init; }="Base";
         public string Effect { get; init; }="Base";
+        public string Hat { get; init; } = "";
+        public string FaceWear { get; init; } = "";
         public bool Radiant { get; init; }
         public string Body { get; init; } = "Pink";
         public string Appearance { get; init; } = "Pink";
@@ -76,7 +78,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                     throw new ArgumentException("Invalid plort or Slimepedia text.");
                 return text;
             }
-            return draft with { Name=name,PlortName=Clean(draft.PlortName,32),Summary=Clean(draft.Summary,150),
+            return draft with { Name=name,Hat=Clean(draft.Hat,200),FaceWear=Clean(draft.FaceWear,200),PlortName=Clean(draft.PlortName,32),Summary=Clean(draft.Summary,150),
                 Slimeology=Clean(draft.Slimeology,480),Risks=Clean(draft.Risks,480),Plortonomics=Clean(draft.Plortonomics,480) };
         }
 

@@ -605,3 +605,25 @@ Buy a plot and place it on the ranch to move or upgrade it here.	先购买并放
 Capture a build and give it a name to place another copy later.	捕捉建筑并为它命名，即可在其他位置放置副本。	Выделите постройку и дайте ей имя, чтобы потом разместить её копию.	Capturez une construction et donnez-lui un nom pour en placer une copie plus tard.	Capture uma construção e dê um nome a ela para colocar outra cópia depois.
 On arrival · Terrain {0} m   /   Objects {1} m   ·   The rest loads as you play.	进入时 · 地形 {0} 米 / 物体 {1} 米 · 其余内容在游戏中加载。	При входе · Рельеф {0} м / Объекты {1} м · Остальное загрузится во время игры.	À l’arrivée · Terrain {0} m / Objets {1} m · Le reste se charge en jeu.	Ao entrar · Terreno {0} m / Objetos {1} m · O restante carrega durante o jogo.
 Make a backup before merging builds or replacing your current one.	合并建筑或替换当前建筑前请先备份。	Сделайте резервную копию перед объединением или заменой построек.	Créez une sauvegarde avant de fusionner ou de remplacer vos constructions.	Faça um backup antes de combinar ou substituir suas construções.
+Random palette	随机配色	Случайная палитра	Palette aléatoire	Paleta aleatória
+Clear	清除	Очистить	Effacer	Limpar
+Choose items and blueprints. Click the active selection again to remove it.	选择物品和蓝图。再次点击已选项即可移除。	Выберите предметы и чертежи. Нажмите ещё раз, чтобы убрать выбранное.	Choisissez des objets et des plans. Cliquez à nouveau pour les retirer.	Escolha itens e diagramas. Clique novamente para remover a seleção.
+Face	脸部	Лицо	Visage	Rosto
+Back	返回	Назад	Retour	Voltar
+Night	夜间	Ночь	Nuit	Noite
+Day	白天	День	Jour	Dia
+Edit map	编辑地图	Изменить карту	Modifier la carte	Editar mapa
+Uncharted area	未探索区域	Неизведанная область	Zone inexplorée	Área inexplorada
+Select zones	选择区域	Выбрать зоны	Sélectionner des zones	Selecionar zonas
+Mark at least three points. Press Enter to close the outline.	标记至少三个点，按回车键闭合轮廓。	Отметьте хотя бы три точки. Нажмите Enter, чтобы замкнуть контур.	Placez au moins trois points. Appuyez sur Entrée pour fermer le contour.	Marque pelo menos três pontos. Pressione Enter para fechar o contorno.
+Undo	撤销	Отменить действие	Annuler la dernière action	Desfazer
+Cancel	取消	Отмена	Annuler	Cancelar
+Hide under clouds	用云层遮盖	Скрыть под облаками	Cacher sous les nuages	Ocultar sob as nuvens
++ Map node	+ 地图节点	+ Узел карты	+ Borne de carte	+ Nó do mapa
+No map node	无地图节点	Нет узла карты	Aucune borne	Sem nó do mapa
+Map node	地图节点	Узел карты	Borne de carte	Nó do mapa
+Check the name and outline. Hidden zones need a map node.	请检查名称和轮廓。隐藏区域需要地图节点。	Проверьте имя и контур. Для скрытой зоны нужен узел карты.	Vérifiez le nom et le contour. Une zone cachée nécessite une borne.	Verifique o nome e o contorno. Zonas ocultas precisam de um nó do mapa.
+[E] Reveal map	[E] 解锁地图	[E] Открыть карту	[E] Dévoiler la carte	[E] Revelar mapa
+Click to place · Esc to return	点击放置 · Esc 返回	Щелчок для установки · Esc для возврата	Clic pour placer · Échap pour revenir	Clique para colocar · Esc para voltar
+Aim at the ground · Esc to return	瞄准地面 · Esc 返回	Наведите на землю · Esc для возврата	Visez le sol · Échap pour revenir	Mire no chão · Esc para voltar
+Fashion Pods	时尚舱	Капсулы моды	Capsules de mode	Cápsulas de moda

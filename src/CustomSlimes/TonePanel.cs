@@ -11,9 +11,30 @@ namespace SlimeCorralSpawn.CustomSlimes
 {
     internal static partial class RanchScreen
     {
-        readonly record struct EditTone(string Id,string Finish,ToneShift Base);
+        readonly record struct EditTone(string Id,string Finish,ToneShift Base,int Original,int Role);
         static readonly List<EditTone> tones=new();
         static ToneShift change,renderedShift;
+        static int[] colors,renderColors;
+        static int Role(string key,int index){
+            var name=(key??"").ToLowerInvariant();
+            if(name.Contains("flower") || name.Contains("crystal") || name.Contains("lamp"))return 4;
+            if(name.Contains("rock") || name.Contains("wall") || name.Contains("cliff"))return 2;
+            if(name.Contains("tree") || name.Contains("bush"))return 3;
+            if(name.Contains("grass") || name.Contains("floor") || name.Contains("terrain"))return 0;
+            return (index%10) switch {9=>4,8=>3,6 or 7=>2,3 or 4 or 5=>1,_=>0};
+        }
+        static int[] HarmonyColors(){
+            var random=System.Random.Shared;
+            float hue=random.Next(360);
+            int secondary=random.Next(3) switch {0=>38,1=>120,_=>150};
+            int accent=secondary==38?190:360-secondary;
+            int Swatch(int offset,float s,float v){
+                Color32 c=Color.HSVToRGB(((hue+offset+360)%360)/360f,s,v);
+                return 1+(c.r<<16)+(c.g<<8)+c.b;
+            }
+            return new[]{Swatch(0,.42f,.92f),Swatch(-17,.57f,.82f),Swatch(secondary,.31f,.69f),
+                Swatch(secondary-13,.5f,.94f),Swatch(accent,.7f,1)};
+        }
         static bool pendingTone;
         static int cursorTone;
         static bool toneOpen,compareTone;
@@ -23,13 +44,13 @@ namespace SlimeCorralSpawn.CustomSlimes
             tones.Clear();
             foreach(var uid in SceneSelection.Uids){
                 var model=SceneBuilderManager.FindPlacedInternal(uid);
-                if(model?.LinkedObject!=null)tones.Add(new(uid,model.Finish,SceneFinish.ToneOf(model.Finish)));
+                if(model?.LinkedObject!=null)tones.Add(new(uid,model.Finish,SceneFinish.ToneOf(model.Finish),model.TintRgb,Role(model.Key,tones.Count)));
             }
             if(tones.Count==0){SceneBuilderTool.SetNotice(T("Seleccioná un modelo de escena","Select a scene model"));return;}
             if(!RanchNavigation.Request(RanchNavigation.Source.Tone))tones.Clear();
         }
         static void TonePanel(){
-            toneOpen=true;change=default;compareTone=false;cursorTone=tones.Count;
+            toneOpen=true;colors=renderColors=null;change=default;compareTone=false;cursorTone=tones.Count;
             pendingTone=false;toneDue=0;
             Box(0,353,475,82,UIColor.AccentAlternate,20).raycastTarget=false;
             Text(tones.Count+T(" modelos seleccionados"," selected models"),0,369,438,37,23);
@@ -44,8 +65,10 @@ namespace SlimeCorralSpawn.CustomSlimes
             }
             void Refresh(){
                 pendingTone=true;
-                for(int i=0;i<samples.Length;i++)samples[i].color=compareTone?Color.HSVToRGB(i/12f,.72f,.94f):
-                    (Color)change.Change((Color32)Color.HSVToRGB(i/12f,.72f,.94f));
+                for(int i=0;i<samples.Length;i++){
+                    var source=colors==null || compareTone?Color.HSVToRGB(i/12f,.72f,.94f):SlimeLibrary.ColorOf(colors[i*5/12]-1);
+                    samples[i].color=compareTone?source:(Color)change.Change((Color32)source);
+                }
             }
             Slider Bar(string title,int y,int limit,Action<int> set){
                 Text(title,-58,y,342,43,23,true);
@@ -62,10 +85,13 @@ namespace SlimeCorralSpawn.CustomSlimes
                 compareTone=!compareTone;compare.text=compareTone?T("Ver cambios","View changes"):T("Ver original","View original");Refresh();
             },true);
             Button(T("Restablecer","Reset"),119,-225,225,56,()=>{
-                hue.value=saturation.value=light.value=0;change=default;compareTone=false;
+                hue.value=saturation.value=light.value=0;change=default;compareTone=false;colors=null;
                 compare.text=T("Ver original","View original");Refresh();
             },true);
-            Text(T("Ctrl + Z para deshacer después de aplicar","Ctrl + Z to undo after applying"),0,-301,460,55,17,false,UIColor.TextCategory);
+            Button(T("Paleta aleatoria","Random palette"),0,-295,461,52,()=>{
+                colors=HarmonyColors();compareTone=false;compare.text=T("Ver original","View original");Refresh();
+            });
+            Text(T("Ctrl + Z para deshacer después de aplicar","Ctrl + Z to undo after applying"),0,-345,460,34,16,false,UIColor.TextCategory);
             Button(T("Cancelar","Cancel"),-122,-404,218,66,()=>_menu.Close(),true);
             Button(T("Aplicar","Apply"),119,-404,229,66,CommitTone);
         }
@@ -73,7 +99,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             if(RanchNetwork.ReadOnly){_menu.Close();return;}
             if(cursorTone>=tones.Count){
                 if(!pendingTone || Time.unscaledTime<toneDue)return;
-                pendingTone=false;renderedShift=compareTone?default:change;
+                pendingTone=false;renderColors=compareTone?null:colors;renderedShift=compareTone?default:change;
                 cursorTone=0;toneDue=Time.unscaledTime+.08f;
             }
             long end=System.Diagnostics.Stopwatch.GetTimestamp()+System.Diagnostics.Stopwatch.Frequency/400;
@@ -81,7 +107,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                 var edit=tones[cursorTone++];
                 var model=SceneBuilderManager.FindPlacedInternal(edit.Id);
                 if(model?.LinkedObject!=null && model.Finish==edit.Finish)
-                    SceneFinish.ShowTone(model,edit.Base.Plus(renderedShift));
+                    SceneFinish.ShowTone(model,edit.Base.Plus(renderedShift),renderColors?[edit.Role]);
                 if(System.Diagnostics.Stopwatch.GetTimestamp()>=end)break;
             }
         }
@@ -95,19 +121,23 @@ namespace SlimeCorralSpawn.CustomSlimes
             tones.Clear();ToneTextures.EndPreview();
         }
         static void CommitTone(){
-            if(RanchNetwork.ReadOnly || change==default){_menu.Close();return;}
-            var changes=new List<(string uid,string before,string after)>();
+            if(RanchNetwork.ReadOnly || change==default && colors==null){_menu.Close();return;}
+            var changes=new List<(string uid,string before,string after,int oldTint,int newTint)>();
             foreach(var edit in tones){
                 var model=SceneBuilderManager.FindPlacedInternal(edit.Id);
                 if(model==null||model.Finish!=edit.Finish)continue;
                 var shifted=SceneFinish.Shifted(edit.Finish,edit.Base.Plus(change));
-                if(shifted!=edit.Finish)changes.Add((edit.Id,edit.Finish,shifted));
+                int tint=colors?[edit.Role]??edit.Original;
+                if(model.TintRgb==edit.Original && (shifted!=edit.Finish || tint!=edit.Original))
+                    changes.Add((edit.Id,edit.Finish,shifted,edit.Original,tint));
             }
             void Set(bool forward){
                 if(RanchNetwork.ReadOnly)return;
                 foreach(var item in changes){
                     var model=SceneBuilderManager.FindPlacedInternal(item.uid);
                     if(model==null || model.Finish!=(forward?item.before:item.after))continue;
+                    if(model.TintRgb!=(forward?item.oldTint:item.newTint))continue;
+                    model.TintRgb=forward?item.newTint:item.oldTint;
                     model.Finish=forward?item.after:item.before;
                     SceneBuilderManager.PersistPlaced(model);
                     if(!toneOpen)SceneFinish.Schedule(model);

@@ -16,9 +16,13 @@ namespace SlimeCorralSpawn.SceneBuilder
             origin=point=InputHelper.GetMousePosition();frame=Time.frameCount;
             if(InputHelper.GetMouseButtonUp(0))Update(ModEntry.GetMainCamera(),fromMenu);
         }
+        internal static bool CanGrab=>held && !menu && !add && !drag && InputHelper.GetMouseButton(0) &&
+            (InputHelper.GetMousePosition()-origin).sqrMagnitude<144;
+        internal static void Cancel(){held=drag=false;hit=default;}
         internal static bool Pending(bool fromMenu){
             if(!held)return false;
-            if(menu!=fromMenu || Time.frameCount-frame>1 || !Application.isFocused ||
+            if(menu!=fromMenu)return false;
+            if(Time.frameCount-frame>1 || !Application.isFocused ||
                SaveData.RanchNetwork.ReadOnly || GamepadHelper.ChatBusy)held=false;
             return held;
         }
@@ -27,7 +31,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             frame=Time.frameCount;
             if(!cam || InputHelper.GetKeyDown(KeyCode.Escape)||InputHelper.GetMouseButtonDown(1)){held=false;return;}
             point=InputHelper.GetMousePosition();
-            drag|=(point-origin).sqrMagnitude>=49f;
+            drag|=(point-origin).sqrMagnitude>=(hit.Valid?225f:144f);
             if(InputHelper.GetMouseButton(0))return;
             held=false;
             if(!InputHelper.GetMouseButtonUp(0))return;

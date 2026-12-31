@@ -19,12 +19,14 @@ namespace SlimeCorralSpawn.CustomSlimes
         enum TintTarget { Drops, Puddles, Lens, Lightning }
         static TintTarget _target;
 
+        static string EditingScope=>mapEdit==null?WorldWeather.Scope:ModDataManager.CurrentSlotId+"|edit|"+mapEdit.Id;
+        static WeatherProfile EditingWeather=>mapEdit==null?WorldWeather.Profile:mapEdit.Weather;
         static void OpenWeather(){
             if(OceanWorlds.InWorld && !OceanWorlds.CanAuthor){OpenWorlds();return;}
-            _weatherScope=WorldWeather.Scope;
+            _weatherScope=EditingScope;
             _events=WorldWeather.Catalog();
             _variants.Clear();
-            var profile=WorldWeather.Profile;
+            var profile=EditingWeather;
             foreach(var group in _events.GroupBy(x=>x.Kind)){
                 int preferred=group.Key==Family.Thunder?2:group.Key==Family.SlimeRain?0:1;
                 _variants[group.Key]=group.FirstOrDefault(x=>x.Id==profile?.Active)
@@ -38,16 +40,16 @@ namespace SlimeCorralSpawn.CustomSlimes
             if(e!=null)_variants[e.Kind]=e;
             _picked=e;
             _target=e?.Bolts==true?TintTarget.Lightning:TintTarget.Drops;
-            _weatherDraft=e==null?new():WorldWeather.Profile?.Events?.GetValueOrDefault(e.Id)??new();
+            _weatherDraft=e==null?new():EditingWeather?.Events?.GetValueOrDefault(e.Id)??new();
             Render(Page.Weather);
         }
 
         enum WeatherAction { Stop, Activate, Save }
         static void CommitWeather(WeatherAction action){
-            if(Starlight.Networking.Multiplayer.IsClient||_weatherScope!=WorldWeather.Scope||_picked==null)return;
+            if(Starlight.Networking.Multiplayer.IsClient||_weatherScope!=EditingScope||_picked==null)return;
             var data=ModDataManager.GetCurrentData();
             if(data==null)return;
-            var profile=WorldWeather.Profile?.Snapshot()??new WeatherProfile();
+            var profile=EditingWeather?.Snapshot()??new WeatherProfile();
             if(action==WeatherAction.Stop)profile.Active=null;
             else{
                 if(_picked.Slimes&&_weatherDraft.Slime!=null&&SpawnerCatalog.Find(_weatherDraft.Slime)?.Slime==null){
@@ -57,24 +59,27 @@ namespace SlimeCorralSpawn.CustomSlimes
                 if(action==WeatherAction.Activate)profile.Active=_picked.Id;
             }
             profile.Validate();
-            if(OceanWorlds.InWorld){
+            if(mapEdit!=null){
+                if(!CanEditMap())return;
+                mapEdit.Weather=profile;
+            }else if(OceanWorlds.InWorld){
                 if(!OceanWorlds.CanAuthor)return;
                 OceanWorlds.Environment.Weather=profile;
             }else data.RanchWeather=profile;
             ModDataManager.ForceSave();
-            WorldWeather.Refresh();
+            if(mapEdit==null || mapEdit==OceanWorlds.Environment)WorldWeather.Refresh();
             Render(Page.Weather);
             if(action==WeatherAction.Save)_status.text=T("Guardado","Saved")+"  /  "+_picked.Label;
         }
 
         static void WeatherPanel(){
-            if(_picked==null||_weatherScope!=WorldWeather.Scope){
+            if(_picked==null||_weatherScope!=EditingScope){
                 Button(T("Actualizar","Refresh"),0,-94,320,63,OpenWeather);
                 Text(T("Esperando eventos del juego","Waiting for weather events"),0,0,980,65);return;
             }
             bool guest=Starlight.Networking.Multiplayer.IsClient;
-            var live=_events.Find(x=>x.Id==WorldWeather.Profile?.Active);
-            Text(OceanWorlds.InWorld?T("Clima del mundo","World weather"):T("Clima del rancho","Ranch weather"),
+            var live=_events.Find(x=>x.Id==EditingWeather?.Active);
+            Text(mapEdit?.Name??(OceanWorlds.InWorld?T("Clima del mundo","World weather"):T("Clima del rancho","Ranch weather")),
                 -340,301,407,44,22,true,UIColor.TextCategory);
             int step=_variants.Count>5?91:109, row=0;
             foreach(var ev in _variants.Values){

@@ -51,7 +51,7 @@ namespace SlimeCorralSpawn.CustomSlimes
         static int lastStep;
         static bool accepted;
         static float next,until;
-        internal static string Notice => StartupTrace.Warming ? null : Free && MissionStations.Near==null && WorldEncounters.Prompt!=null ? WorldEncounters.Prompt : notice!=null && Time.unscaledTime<until ? notice:null;
+        internal static string Notice => StartupTrace.Warming ? null : Free && MissionStations.Near==null && (MapNodes.Prompt??WorldEncounters.Prompt)!=null ? MapNodes.Prompt??WorldEncounters.Prompt : notice!=null && Time.unscaledTime<until ? notice:null;
         internal static void Persist(AreaZoneSaveEntry z,int previous){
             if(z.Done(previous) && z.Step==previous+1 && z.Pending is {DelayMinutes:>0} mission){
                 var td=Il2Cpp.SceneContext.Instance.TimeDirector;
@@ -155,7 +155,10 @@ namespace SlimeCorralSpawn.CustomSlimes
         {
             float now=Time.unscaledTime;
             CheckStationInput();
-            WorldEncounters.Input(started && Free && MissionStations.Near==null && !StartupTrace.Warming);
+            bool node=MapNodes.Prompt!=null;
+            MapNodes.Tick(started && Free && MissionStations.Near==null && !StartupTrace.Warming);
+            WorldEncounters.Input(!node && started && Free && MissionStations.Near==null && !StartupTrace.Warming);
+            if(started)WorldEncounters.Dispense();
             if(now<next)return;
             next=now+.25f;
             if(!UI.CursorGuard.InGameplay || !ModDataManager.HasLoadedSlot()){

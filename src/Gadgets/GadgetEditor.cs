@@ -341,6 +341,10 @@ namespace SlimeCorralSpawn.Gadgets
         // El Scene Tool enciende el vuelo a pedido y decide cuándo recibe input.
         internal static bool ExternalFreeCamOwned;
 
+        internal static void FocusMapNode(Vector3 at){
+            if(!ExternalFreeCamOwned || !_freeCam)return;
+            _flyPos=at;_flyPitch=38;
+        }
         internal static void BeginExternalFreeCam()
         {
             if (_editing != null) StopEdit();

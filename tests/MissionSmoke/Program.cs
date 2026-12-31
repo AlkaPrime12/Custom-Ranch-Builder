@@ -161,7 +161,27 @@ var original=Guid.NewGuid().ToString("N");
 var next=Guid.NewGuid().ToString("N");
 var link=Guid.NewGuid().ToString("N");
 var podId=Guid.NewGuid().ToString("N");
-var pod=new{Id=podId,Item="plort",Amount=12,Blueprint="Gadget",MissionId=link,Position=new[]{1,0,1}};
+var district=new{Name="Harbor",Points=new[]{new[]{-18,30},new[]{12,30},new[]{12,54},new[]{-18,54}},
+    Hidden=true,Node=new[]{-11,2,26},Icon="Fields",Tint=0x42bb92};
+var districtValue=Load("MapDistrict",district);
+Check((bool)Call(districtValue,"Valid"));
+Call(districtValue,"set_Revealed",true);
+var districtList=(System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(Get("MapDistrict")));
+districtList.Add(districtValue);
+var freshDistricts=(System.Collections.IList)Call("MapDistrict","Fresh",districtList);
+Check(!(bool)Call(freshDistricts[0],"get_Revealed") && (bool)Call(districtValue,"get_Revealed"));
+Check((bool)Call(districtValue,"Inside",1f,45f) && !(bool)Call(districtValue,"Inside",1f,55f));
+Check(!(bool)Call(Load("MapDistrict",new{district.Name,district.Points,Hidden=true}),"Valid"));
+Check(!(bool)Call(Load("MapDistrict",new{district.Name,Points=new[]{new[]{0,0},new[]{1,1},new[]{2,2}}}),"Valid"));
+Check((int)Call("OceanWorlds","BlendSky",0x88ccee,0x15113b,12f)==0x88ccee);
+Check((int)Call("OceanWorlds","BlendSky",0x88ccee,0x15113b,23f)==0x15113b);
+Check((int)Call("OceanWorlds","BlendSky",0x88ccee,0,23f)==0x88ccee);
+Check((int)Call("OceanWorlds","BlendSky",0x88ccee,0x15113b,6f)==(int)Call("OceanWorlds","BlendSky",0x88ccee,0x15113b,18f));
+Check(Math.Abs((float)Call("OceanWorlds","IslandWater",-2f,1.5f)-.35f)<.01f);
+Check((float)Call("OceanWorlds","IslandWater",2f,3.15f)==2f);
+Check((float)Call("OceanWorlds","IslandWater",2f,18f)==2f);
+Console.WriteLine("District validation, point containment, island water, day and night transitions PASS");
+var pod=new{Id=podId,Items=new{fruit=3,veggie=4},Blueprints=new[]{"Bridge","Lamp"},Item="plort",Amount=12,Blueprint="Gadget",MissionId=link,Position=new[]{1,0,1}};
 var gordo=new{Id=Guid.NewGuid().ToString("N"),Gordo="Cotton",Position=new[]{8,0,8}};
 var draft=Load("WorldStory",new{Missions=new object[]{
     new{Sender="A",Subject="Hola",Message="Llegaste"},
@@ -171,7 +191,7 @@ var story=Call(draft,"Publish",original,name,"ALKA","Mundo original",false);
 var weather=new{Active="Rain Med State",Events=new Dictionary<string,object>{{"Rain Med State",new{Intensity=70,Rain=0x112233,Puddle=0x334455}}}};
 object Pack(string id,string title,object definition,string summary){
     var pkg=Load("AreaMapPackage",new{Version=1,Id=id,Name=title,Author="ALKA",Description=summary,CustomWorld=true,
-        Size=new[]{512,512,512},WorldSky=123456,WorldSea=654321,Weather=weather,Story=definition,
+        Size=new[]{512,512,512},WorldSky=123456,WorldNightSky=0x28346a,Districts=new[]{district},WorldSea=654321,Weather=weather,Story=definition,
         Pieces=new{Encounters=JsonSerializer.Serialize(definition).Contains(link)?new object[]{pod,gordo}:Array.Empty<object>(),
             Structures=new[]{new{DefinitionId="free_floor",Scale=1,Position=new[]{0,0,0},Rotation=new[]{0,0,0,1}}}}});
     Reject(()=>Call("AreaMapService","SaveExpansion",pkg,null,null,null));
@@ -186,6 +206,12 @@ var parts=Call(first,"get_Pieces");
 var encounters=(System.Collections.IList)Call(parts,"get_Encounters");
 Check(encounters.Count==2 && (int)Call(first,"get_PieceCount")==3);
 var linkedPod=encounters[0];
+Check(((Dictionary<string,int>)Call(linkedPod,"get_Items"))["veggie"]==4);
+Check(((string[])Call(linkedPod,"get_Blueprints")).SequenceEqual(new[]{"Bridge","Lamp"}));
+Check((bool)Call(Load("Encounter",new{pod.Id,pod.Position,pod.Items,pod.Blueprints,Dispensed=7}),"Valid"));
+Check(!(bool)Call(Load("Encounter",new{pod.Id,pod.Position,pod.Items,pod.Blueprints,Dispensed=8}),"Valid"));
+Check(!(bool)Call(Load("Encounter",new{pod.Id,pod.Position,Blueprints=new[]{"A","A"}}),"Valid"));
+Check(!(bool)Call(Load("Encounter",new{pod.Id,pod.Position,Items=new{a=99}}),"Valid"));
 Check((string)Call(linkedPod,"get_Blueprint")=="Gadget" && (int)Call(linkedPod,"get_Amount")==12);
 Check((string)Call(encounters[1],"get_Gordo")=="Cotton" && (bool)Call(encounters[1],"Valid"));
 Check((bool)Call("Encounter","ValidId","area_encounter_"+original+"_1"));
@@ -277,6 +303,7 @@ Check(meta["Creator"].GetValue<string>()=="ALKA" && meta["Description"].GetValue
 Check(meta["Contributors"][0].GetValue<string>()=="Otra persona" && json["Description"].GetValue<string>()=="Cambios");
 Check(meta["Missions"].ToJsonString()==JsonSerializer.SerializeToNode(story)["Missions"].ToJsonString());
 Check(json["Completed"]==null && meta["Completed"]==null && json["Pieces"]["AreaZones"].AsArray().Count==0);
+Check(json["Districts"][0]["Name"].GetValue<string>()=="Harbor" && json["WorldNightSky"].GetValue<int>()==0x28346a);
 Check(json["WorldSky"].GetValue<int>()==123456 && json["WorldSea"].GetValue<int>()==654321);
 Check(json["Weather"]["Events"]["Rain Med State"]["Puddle"].GetValue<int>()==0x334455);
 Check(JsonSerializer.SerializeToNode(story)["Contributors"].AsArray().Count==0);

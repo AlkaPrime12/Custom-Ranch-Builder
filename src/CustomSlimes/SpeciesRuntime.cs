@@ -148,6 +148,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             var app=go.GetComponentInChildren<SlimeAppearanceApplicator>(true);
             if(app==null || app.SlimeDefinition==null)return false;
             if(!app._isInitialized)app.Initialize();
+            SlimeWardrobe.Dress(go,app.SlimeDefinition);
             var face=go.GetComponentInChildren<SlimeFaceAnimator>(true);
             var anim=app._animator??go.transform.GetObjectRecursively<Animator>("Appearance");
             bool missing=app._faceRenderers==null || app._faceRenderers.Count==0;

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using SlimeCorralSpawn.Music;
 using Il2CppTMPro;
 using SlimeCorralSpawn.SaveData;
 using Starlight.Enums;
@@ -14,7 +16,7 @@ namespace SlimeCorralSpawn.CustomSlimes
 {
     internal static partial class RanchScreen
     {
-        internal static RectTransform ZonePill(RectTransform parent,string caption,Sprite sprite,bool counter,out TextMeshProUGUI text){
+        internal static RectTransform ZonePill(RectTransform parent,string caption,Sprite sprite,bool counter,out TextMeshProUGUI text,int tint=0xffffff){
             var theme=MenuEUtil.GetTheme(StarlightMenuTheme.Nature);
             var font=MenuFonts.ForLanguage(StarlightMenuFont.Native.GetFontTheme());
             int w=counter?201:373;
@@ -26,7 +28,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             if(sprite!=null){
                 var icon=new PanelUIBlueprintV01{Name="CRB.Badge",Position=new(74-w/2,0),Size=new(46,46),Sprite=sprite,
                     CustomColor=Color.white}.Render(theme,font,pill).GetComponent<Image>();
-                icon.preserveAspect=true;icon.raycastTarget=false;
+                icon.color=SlimeLibrary.ColorOf(tint);icon.preserveAspect=true;icon.raycastTarget=false;
             }
 #if !WORLDS_ONLY
             else{
@@ -97,7 +99,13 @@ namespace SlimeCorralSpawn.CustomSlimes
 #if WORLDS_ONLY
             if(detail!=null && detail._zoneImage!=null)zoneSprite=detail._zoneImage.sprite;
 #endif
-            region=RanchScreen.ZonePill(parent,z.Name.ToUpperInvariant(),zoneSprite,false,out _);
+            var district=OceanWorlds.PlayerPosition is Vector3 at
+                ?z.Districts?.LastOrDefault(d=>(!d.Hidden || d.Revealed) && d.Inside(at.x-z.Origin[0],at.z-z.Origin[2])):null;
+            if(district!=null){
+                if(ZoneMusicCatalog.Zones.Count==0)ZoneMusicCatalog.Build();
+                zoneSprite=ZoneMusicCatalog.Zones.FirstOrDefault(v=>v.ReferenceId==district.Icon)?.Zone?.Icon;
+            }
+            region=RanchScreen.ZonePill(parent,(district?.Name??z.Name).ToUpperInvariant(),zoneSprite,false,out _,district?.Tint??0xffffff);
             podCount=RanchScreen.ZonePill(parent,"0 / 0",podSprite,true,out counter);
             if(!plotImage)plotImage=PlotIcon();
             RefreshOverlay(z);
@@ -137,6 +145,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                 else if(!e.Done)Pin("Gordo."+e.Id,e.Position,0,62,()=>MissionItems.Icon(WorldEncounters.Gordo(e.Gordo)));
             }
             if(counter!=null)counter.text=opened+" / "+total;
+            DistrictOverlay(z,Pin);
             removed.Clear();
             foreach(var item in pins)if(!seen.Contains(item.Key))removed.Add(item.Key);
             foreach(string id in removed){Object.Destroy(pins[id].Pin.gameObject);pins.Remove(id);}
