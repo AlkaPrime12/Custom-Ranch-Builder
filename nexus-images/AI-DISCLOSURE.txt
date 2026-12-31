@@ -1,0 +1,31 @@
+NEXUS FORM — pick these tags (do NOT leave AI-Generated):
+
+  Mod content:  AI Assisted
+  Media:        AI Media   (only because this page text was drafted with AI help)
+
+------------------------------------------------------------
+PASTE THIS IN THE OFFICIAL "AI disclosure" BOX
+------------------------------------------------------------
+
+AI Assisted
+
+I design the features, test them in Slime Rancher 2, and keep the source on GitHub:
+https://github.com/AlkaPrime12/Custom-Ranch-Builder
+
+I use AI coding assistants in Cursor (and ChatGPT before that) to help write and edit C#. I decide what goes in, I review it, and I playtest it. The GitHub history is the build log.
+
+What AI helped with:
+- C# for MelonLoader / Il2Cpp (autocomplete, drafts, refactors)
+- Drafting this Nexus page (I edited the wording)
+
+What is not AI:
+- No AI voices, music, or generated textures in the mod
+- In-game models, materials and audio come from Slime Rancher 2
+- Screenshots on this page are real captures from the game
+- The gold logo is mine
+
+------------------------------------------------------------
+IF THE FORM ALSO HAS "AI Media" TEXT
+------------------------------------------------------------
+
+This mod page description was drafted with AI help, then edited by me. Gallery images are in-game screenshots, not generated art.

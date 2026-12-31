@@ -1,0 +1,15 @@
+PASTE THIS IN THE FILE CHANGELOG FOR VERSION 2.4.0
+(Nexus → that file → Changelog. That is what makes the Changelog dropdown on the page.)
+
+2.4.0
+
+Now compatible with Ranching Together.
+
+Worlds — create your own custom world. Portal on the ranch, sky / water / weather, export a DLL.
+
+Missions — now you can create missions using the intercom.
+
+Custom map — press M for a drawable map of that world.
+
+Expansions, Scene Tool, plots, spawners and custom slimes are still here.
+Needs Starlight 5 with Prism. Ranching Together is optional (same version on every PC).
