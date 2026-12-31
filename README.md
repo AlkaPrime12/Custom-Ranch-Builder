@@ -36,6 +36,8 @@ Build a seaside ranch, turn a patch of the Rainbow Fields into a new trail, or p
 
 ---
 
+## WORLDS
+
 <p align="center"><img alt="WORLDS" src="https://img.shields.io/badge/WORLDS-24BFC5?style=for-the-badge"></p>
 
 **F5 → Worlds → + New world** opens a Creation Studio. Name it, add an optional description and choose **Create and place portal**. Place the entrance at the ranch and walk through it. The studio starts with a 24 × 24 floor. Open **Scene** to build outward from there.
@@ -83,6 +85,8 @@ Your studio stays editable. The published copy keeps its original creator, envir
 
 ---
 
+## EXPANSIONS
+
 <p align="center"><img alt="EXPANSIONS" src="https://img.shields.io/badge/EXPANSIONS-8264EF?style=for-the-badge"></p>
 
 An expansion adds a build to an existing location. For example, you can send a friend your cliffside garden and let them choose where it fits on their ranch.
@@ -111,6 +115,8 @@ Put the expansion DLL in `Mods`, start the game and open **F5 → Expansions →
 
 ---
 
+## SCENE TOOL
+
 <p align="center"><img alt="SCENE TOOL" src="https://img.shields.io/badge/SCENE_TOOL-EF69AD?style=for-the-badge"></p>
 
 Open **F5 → Scene** and narrow the catalog by **Zone**, **Group** and **Type**. Search by name or pick a favorite. Choose **Scene Tool / Build and fly** for the compact editor. Its lower row lets you change zones and pick another model while you work.
@@ -135,6 +141,8 @@ Use **Textures** for surface changes. Open **Shapes** to work with solids, water
 
 ---
 
+## RANCH BUILDING
+
 <p align="center"><img alt="RANCH BUILDING" src="https://img.shields.io/badge/RANCH_BUILDING-E5A63F?style=for-the-badge"></p>
 
 - **Plots** lets you buy and place corrals, gardens, coops, silos, incinerators and ponds. Open **My plots** to move or upgrade one.
@@ -143,6 +151,8 @@ Use **Textures** for surface changes. Open **Shapes** to work with solids, water
 - **Music** lets you choose a zone or an entire region and set a track for the morning, afternoon, night or the whole day.
 
 <!-- ![Plots, parts and saved prefabs](docs/images/building.jpg) -->
+
+## CREATURES
 
 <p align="center"><img alt="CREATURES" src="https://img.shields.io/badge/CREATURES-62B96D?style=for-the-badge"></p>
 
@@ -154,6 +164,8 @@ A single treasure pod can hold several rewards. Select items under **Contents**,
 
 <!-- ![Custom slime editor and spawner groups](docs/images/creatures.jpg) -->
 
+## MISSIONS
+
 <p align="center"><img alt="MISSIONS" src="https://img.shields.io/badge/MISSIONS-8264EF?style=for-the-badge"></p>
 
 Open **Worlds → Missions → Intercom** and place a terminal on level ground. Choose **+ Mission / phase**, pick a speaker and write the message. Ask for a delivery, send the player to a landmark or leave a letter to read.
@@ -161,6 +173,8 @@ Open **Worlds → Missions → Intercom** and place a terminal on level ground. 
 Use **Phases · dialogue · co-op** to connect steps, set prerequisites, add a timer or require more players. Players approach the intercom and press **F** to read or turn in an order. Export the story with the world or use **DLL** in Missions to share the mission pack separately.
 
 <!-- ![Intercom, dialogue and mission phases](docs/images/missions.jpg) -->
+
+## MAP
 
 <p align="center"><img alt="MAP" src="https://img.shields.io/badge/MAP-24BFC5?style=for-the-badge"></p>
 
@@ -170,6 +184,8 @@ Press **M** to see your builds. Expansions and loose scenery appear on the main 
 On a world map, hold the right mouse button and drag to pan. The chart follows the mesh of long rock formations and adds a colored edge where grass meets the cliff.
 
 <!-- ![Custom world map and markers](docs/images/map.jpg) -->
+
+## CO-OP
 
 <p align="center"><img alt="CO-OP" src="https://img.shields.io/badge/CO-OP-EF69AD?style=for-the-badge"></p>
 
