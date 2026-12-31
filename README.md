@@ -3,11 +3,15 @@
 <h1 align="center">Custom Ranch Builder 2.4.0</h1>
 <p align="center"><b>Slime Rancher 2</b> &nbsp; · &nbsp; <a href="https://github.com/ThatFinn/Starlight"><b>Starlight</b></a> × <a href="https://github.com/pyeight/SlimeRancher2Multiplayer"><b>Ranching Together</b></a></p>
 
+<p align="center"><img alt="Version 2.4.0" src="https://img.shields.io/badge/Version-2.4.0-8264EF?style=for-the-badge"> <img alt="Starlight" src="https://img.shields.io/badge/Starlight-Prism-24BFC5?style=for-the-badge"> <img alt="Co-op" src="https://img.shields.io/badge/Ranching_Together-Co--op-EF69AD?style=for-the-badge"></p>
+
 ![Custom Ranch Builder 2.4.0 with Starlight and Ranching Together](docs/images/custom-ranch-builder-2.4.0.jpg)
 
 Build a seaside ranch, turn a patch of the Rainbow Fields into a new trail, or put an entire island on the other side of a portal. Give the island its own weather, slimes and intercom stories. When friends come over, they can build with you or take a copy home as a DLL.
 
 **[Install](#install) · [Worlds](#worlds) · [Expansions](#expansions) · [Scene Tool](#scene-tool) · [Ranch](#ranch-building) · [Creatures](#creatures) · [Missions](#missions) · [Map](#map) · [Co-op](#co-op) · [Controls](FEATURES.md#controls)**
+
+<p align="center"><img src="docs/images/section-ribbon.svg" alt="Rainbow ribbon" width="100%"></p>
 
 ## Install
 
@@ -32,7 +36,7 @@ Build a seaside ranch, turn a patch of the Rainbow Fields into a new trail, or p
 
 ---
 
-## WORLDS
+<p align="center"><img alt="WORLDS" src="https://img.shields.io/badge/WORLDS-24BFC5?style=for-the-badge"></p>
 
 **F5 → Worlds → + New world** opens a Creation Studio. Name it, add an optional description and choose **Create and place portal**. Place the entrance at the ranch and walk through it. The studio starts with a 24 × 24 floor. Open **Scene** to build outward from there.
 
@@ -79,7 +83,7 @@ Your studio stays editable. The published copy keeps its original creator, envir
 
 ---
 
-## EXPANSIONS
+<p align="center"><img alt="EXPANSIONS" src="https://img.shields.io/badge/EXPANSIONS-8264EF?style=for-the-badge"></p>
 
 An expansion adds a build to an existing location. For example, you can send a friend your cliffside garden and let them choose where it fits on their ranch.
 
@@ -93,7 +97,9 @@ An expansion adds a build to an existing location. For example, you can send a f
 <!-- ![Two corners defining the expansion volume](docs/images/expansion-capture.jpg) -->
 <!-- ![Expansion details and Build DLL in Mods](docs/images/expansion-export.jpg) -->
 
-### Install a friend's expansion
+#<p align="center"><img src="docs/images/section-ribbon.svg" alt="Rainbow ribbon" width="100%"></p>
+
+## Install a friend's expansion
 
 Put the expansion DLL in `Mods`, start the game and open **F5 → Expansions → Refresh**. Find the expansion and choose **Open**.
 
@@ -105,7 +111,7 @@ Put the expansion DLL in `Mods`, start the game and open **F5 → Expansions →
 
 ---
 
-## SCENE TOOL
+<p align="center"><img alt="SCENE TOOL" src="https://img.shields.io/badge/SCENE_TOOL-EF69AD?style=for-the-badge"></p>
 
 Open **F5 → Scene** and narrow the catalog by **Zone**, **Group** and **Type**. Search by name or pick a favorite. Choose **Scene Tool / Build and fly** for the compact editor. Its lower row lets you change zones and pick another model while you work.
 
@@ -129,7 +135,7 @@ Use **Textures** for surface changes. Open **Shapes** to work with solids, water
 
 ---
 
-## RANCH BUILDING
+<p align="center"><img alt="RANCH BUILDING" src="https://img.shields.io/badge/RANCH_BUILDING-E5A63F?style=for-the-badge"></p>
 
 - **Plots** lets you buy and place corrals, gardens, coops, silos, incinerators and ponds. Open **My plots** to move or upgrade one.
 - **Parts** groups building pieces by category. **Material & colour** opens the brush for finishing surfaces.
@@ -138,7 +144,7 @@ Use **Textures** for surface changes. Open **Shapes** to work with solids, water
 
 <!-- ![Plots, parts and saved prefabs](docs/images/building.jpg) -->
 
-## CREATURES
+<p align="center"><img alt="CREATURES" src="https://img.shields.io/badge/CREATURES-62B96D?style=for-the-badge"></p>
 
 **My slimes** lets you set color bands, appearance, diet, plorts and Slimepedia text. Use **Spawners** to place groups of slimes or animals. Add a Gordo to a path or hide a treasure pod with an item or blueprint. You can tie a pod to a mission so it appears when the player reaches that part of the story.
 
@@ -148,7 +154,7 @@ A single treasure pod can hold several rewards. Select items under **Contents**,
 
 <!-- ![Custom slime editor and spawner groups](docs/images/creatures.jpg) -->
 
-## MISSIONS
+<p align="center"><img alt="MISSIONS" src="https://img.shields.io/badge/MISSIONS-8264EF?style=for-the-badge"></p>
 
 Open **Worlds → Missions → Intercom** and place a terminal on level ground. Choose **+ Mission / phase**, pick a speaker and write the message. Ask for a delivery, send the player to a landmark or leave a letter to read.
 
@@ -156,7 +162,7 @@ Use **Phases · dialogue · co-op** to connect steps, set prerequisites, add a t
 
 <!-- ![Intercom, dialogue and mission phases](docs/images/missions.jpg) -->
 
-## MAP
+<p align="center"><img alt="MAP" src="https://img.shields.io/badge/MAP-24BFC5?style=for-the-badge"></p>
 
 Press **M** to see your builds. Expansions and loose scenery appear on the main map. A studio has its own chart with terrain, vegetation, water and lava. Look for plots, Gordos, treasure pods, intercoms and other players in the same world.
 
@@ -166,7 +172,7 @@ On a world map, hold the right mouse button and drag to pan. The chart follows t
 
 <!-- ![Custom world map and markers](docs/images/map.jpg) -->
 
-## CO-OP
+<p align="center"><img alt="CO-OP" src="https://img.shields.io/badge/CO-OP-EF69AD?style=for-the-badge"></p>
 
 Use the same mod versions and world or expansion DLLs on each PC. The host places portals, manages plots and saves the ranch. Each player keeps their own camera and favorites. The host can lock guest editing in **Settings → Network**.
 
@@ -176,7 +182,22 @@ If a build looks out of date, a guest can choose **Request ranch snapshot** or t
 
 ### Loading in 2.4.0
 
-**Settings → Gameplay → Loading mode** controls how much scenery the builder prepares around your arrival point. Terrain gets a wider range than decorations. Once you enter the game, the builder works outward in small batches and keeps placed scenery in the active world as you walk.
+<p align="center"><img alt="Gameplay" src="https://img.shields.io/badge/Gameplay-Loading_modes-24BFC5?style=flat-square"></p>
+
+Open **F5 → Settings → Gameplay → Loading mode**.
+
+| Profile | Terrain | Objects | Extra wait limit |
+| --- | ---: | ---: | ---: |
+| **Low-end device** | 96 m | 48 m | 3 s |
+| **Balanced** | 120 m | 72 m | 5 s |
+| **Instant loading** | 156 m | 108 m | 8 s |
+
+<details>
+<summary><b>How loading works</b></summary>
+
+Terrain loads farther out than decorations. After arrival, the remaining scenery loads in batches and stays resident while you walk through the world. See the reference below for exact distances and wait limits.
+
+</details>
 
 See [loading distances, controller shortcuts and settings](FEATURES.md) for the full reference.
 
