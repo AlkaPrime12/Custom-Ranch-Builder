@@ -166,7 +166,6 @@ Use **Phases · dialogue · co-op** to connect steps, set prerequisites, add a t
 
 Press **M** to see your builds. Expansions and loose scenery appear on the main map. A studio has its own chart with terrain, vegetation, water and lava. Look for plots, Gordos, treasure pods, intercoms and other players in the same world.
 
-In **2.4.0**, grassy hilltops keep their biome colors and painted rocks show the color of the summit separately from the sides. The shore follows the water, including where two expansions meet. The map reuses finished sections and groups scenery updates while a build loads.
 
 On a world map, hold the right mouse button and drag to pan. The chart follows the mesh of long rock formations and adds a colored edge where grass meets the cliff.
 
@@ -192,14 +191,7 @@ Open **F5 → Settings → Gameplay → Loading mode**.
 | **Balanced** | 120 m | 72 m | 5 s |
 | **Instant loading** | 156 m | 108 m | 8 s |
 
-<details>
-<summary><b>How loading works</b></summary>
-
-Terrain loads farther out than decorations. After arrival, the remaining scenery loads in batches and stays resident while you walk through the world. See the reference below for exact distances and wait limits.
-
-</details>
-
-See [loading distances, controller shortcuts and settings](FEATURES.md) for the full reference.
+[Settings and controls](FEATURES.md)
 
 ---
 
