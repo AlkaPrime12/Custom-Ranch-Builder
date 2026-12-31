@@ -31,6 +31,14 @@ namespace SlimeCorralSpawn.SceneBuilder
         public static bool HasAny => _uids.Count > 0;
         public static IReadOnlyList<string> Uids => _uids;
 
+        internal static string[] PaintTargets()
+        {
+            var models = new List<string>(_uids.Count);
+            foreach (var uid in _uids)
+                if (SceneBuilderManager.FindPlacedInternal(uid) != null) models.Add(uid);
+            return models.ToArray();
+        }
+
         public static bool Contains(string uid)
             => !string.IsNullOrEmpty(uid) && members.Contains(uid);
 

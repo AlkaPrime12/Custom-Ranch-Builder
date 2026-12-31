@@ -73,8 +73,14 @@ namespace SlimeCorralSpawn.SceneBuilder
         internal static Dictionary<int,Style> Read(string source)
         {
             if(source?.StartsWith(Prefix,StringComparison.Ordinal)==true){
-                try{return JsonSerializer.Deserialize<Dictionary<int,Style>>(source.Substring(Prefix.Length))??new();}
-                catch(JsonException ex){ModEntry.LogErrorOnce("Finish.Read",ex);}
+                try{
+                    var styles=JsonSerializer.Deserialize<Dictionary<int,Style>>(source.Substring(Prefix.Length))??new();
+                    // Older part-only records can omit the default material.
+                    if(!styles.TryGetValue(-1,out var baseline) || baseline==null)styles[-1]=new Style(null,0);
+                    foreach(var part in styles)if(part.Value==null)styles.Remove(part.Key);
+                    return styles;
+                }
+                catch(JsonException ex){ModEntry.LogErrorOnce("Finish.Read",ex);source=null;}
             }
             return new(){[-1]=new Style(source,0)};
         }

@@ -982,9 +982,10 @@ namespace SlimeCorralSpawn.UI
 
         public static bool HasPendingRestore()
         {
-            return FloorQueue.Count != 0 || DetailQueue.Count != 0 || auditIndex < audit.Count;
+            return HasPendingFloorRestore() || DetailQueue.Count != 0;
         }
-        internal static bool HasPendingFloorRestore()=>FloorQueue.Count!=0;
+        internal static bool HasPendingFloorRestore()=>FloorQueue.Count!=0 || arrivalAudit;
+        private static bool arrivalAudit;
 
         private static readonly List<PlacedStructureData> audit = new();
         private static int auditIndex;
@@ -1036,7 +1037,8 @@ namespace SlimeCorralSpawn.UI
             if (SceneBuilder.NativeSceneLoader.HeavyFrame) return;
             float now = Time.realtimeSinceStartup;
             long until = System.Diagnostics.Stopwatch.GetTimestamp() + System.Diagnostics.Stopwatch.Frequency / 1000;
-            if (FloorQueue.Count + DetailQueue.Count == 0)
+            // A previous slice can contain only props. Keep looking for floors in later slices.
+            if (SceneBuilder.RestorePolicy.ScanStructures(FloorQueue.Count,DetailQueue.Count,arrivalAudit))
             {
                 if (audit.Count == 0)
                 {
@@ -1057,6 +1059,7 @@ namespace SlimeCorralSpawn.UI
                 {
                     audit.Clear();
                     auditIndex = 0;
+                    arrivalAudit = false;
                     _auditAt = now + 2f;
                 }
                 if (FloorQueue.Count + DetailQueue.Count == 0) return;
@@ -1069,7 +1072,7 @@ namespace SlimeCorralSpawn.UI
                 bool floor=FloorQueue.TryDequeue(out var id);
                 if (!floor)
                 {
-                    if (SceneBuilder.SceneBuilderManager.PrioritizingFloors ||
+                    if (arrivalAudit || SceneBuilder.SceneBuilderManager.PrioritizingFloors ||
                         (now - _restoreWaitStart < 15f && !Placement.PlacementManager.LitTemplateReady) ||
                         !DetailQueue.TryDequeue(out id)) break;
                 }
@@ -1086,6 +1089,7 @@ namespace SlimeCorralSpawn.UI
         {
             FloorQueue.Clear();
             DetailQueue.Clear();
+            arrivalAudit = _placed.Count != 0;
             ResumeRestoration();
         }
 

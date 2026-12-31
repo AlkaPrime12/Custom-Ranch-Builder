@@ -29,8 +29,8 @@ namespace SlimeCorralSpawn.CustomSlimes
         internal static void OpenFinish(bool textures)
         {
             if(SceneSelection.BuildingCopies){SceneBuilderTool.SetNotice(Loc.T("st_loading"));return;}
-            _paintIds=SceneSelection.Uids.Distinct().ToArray();
-            if(_paintIds.Length==0)return;
+            _paintIds=SceneSelection.PaintTargets();
+            if(_paintIds.Length==0){SceneBuilderTool.SetNotice(T("Seleccioná un modelo de escena","Select a scene model"));return;}
             var p=SceneBuilderManager.FindPlacedInternal(_paintIds[0]);
             if(p==null)return;
             parts=_paintIds.Length==1?SceneFinish.Zones(p.LinkedObject).ToArray():Array.Empty<(int,string)>();

@@ -507,6 +507,7 @@ namespace SlimeCorralSpawn.SceneBuilder
         private static float _checkWalkAt;
         private static float _floorPhase = -1f;
         private static bool _deferredProps;
+        private static bool FloorsFirst => PrioritizingFloors || UI.StructureManager.HasPendingFloorRestore();
         internal static bool PrioritizingFloors => _floorPhase >= 0f &&
             (CustomSlimes.ChartStartup.Active || Time.realtimeSinceStartup - _floorPhase < RestorePolicy.TerrainWaitLimit);
         public static int PendingSpawns => (_scanning ? 1 : 0) + _waitingCount + Mathf.Max(0, _workList.Count - _workCursor);
@@ -609,7 +610,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             if (settled) walkMissing = _walkMissing = 0;
             if (walkMissing == 0) _floorPhase = -1f;
             else if (_floorPhase < 0f) _floorPhase = now;
-            bool floorsUrgent = PrioritizingFloors;
+            bool floorsUrgent = FloorsFirst;
             if(!floorsUrgent && HasDupPending)
                 try { TickDupRetry(); } catch (Exception ex) { ModEntry.LogErrorOnce("TickDupRetry", ex); }
             if (_deferredProps && !floorsUrgent && !_scanning && _workCursor>=_workList.Count) RequestSpawnRebuild();
@@ -778,7 +779,7 @@ namespace SlimeCorralSpawn.SceneBuilder
                 _lastRebuild=now;
                 _scanMissing=false;
                 _deferredProps=false;
-                _scanFloors=PrioritizingFloors;
+                _scanFloors=FloorsFirst;
                 UpdatePlayerPos();
                 _workList.Clear(); _workCursor=0;
                 Waiting.Clear(); _waitingCount=0;
@@ -894,7 +895,7 @@ namespace SlimeCorralSpawn.SceneBuilder
                 attempted++;
                 if (p.Editing || p.LinkedObject != null || !PlacedCellStreamer.ShouldHydrate(p) ||
                     !_placed.TryGetValue(p.UniqueId, out var current) || current != p) continue;
-                if(PrioritizingFloors && !PlacedCellStreamer.IsWalkable(p)){_deferredProps=true;continue;}
+                if(FloorsFirst && !PlacedCellStreamer.IsWalkable(p)){_deferredProps=true;continue;}
                 var key=(p.Zone,p.Key,p.NativeId);
                 if(retryAt.TryGetValue(key,out float when) && when>now)continue;
                 var info = SceneModelLibrary.FindModel(p.Zone, p.Key);

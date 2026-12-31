@@ -812,7 +812,7 @@ namespace SlimeCorralSpawn.CustomSlimes
 #if !WORLDS_ONLY
             private static void Finish(bool textures)
             {
-                if(SceneSelection.HasAny && SceneBuilderManager.FindPlacedInternal(SceneSelection.Uids[0])!=null)OpenFinish(textures);
+                if(SceneSelection.HasAny)OpenFinish(textures);
                 else Tool.SetNotice(T("Seleccioná un modelo primero","Select a model first"));
             }
 #endif

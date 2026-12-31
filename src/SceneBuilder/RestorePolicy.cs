@@ -4,6 +4,9 @@ namespace SlimeCorralSpawn.SceneBuilder
 {
     internal static class RestorePolicy
     {
+        internal static bool ScanStructures(int floors, int details, bool arriving) =>
+            floors == 0 && (arriving || details == 0);
+
         internal const float TerrainWaitLimit = 8f;
         internal static bool ReleaseWithTerrain(int mode, float held, bool waitingForHost,
             bool terrainReady, bool localReady, bool chartReady)

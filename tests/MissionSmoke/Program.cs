@@ -74,6 +74,10 @@ Check(ShiftRgb(0xffffff,0,0,-100)==0 && ShiftRgb(0x3705a2,0,0,0)==0x3705a2);
 var grade=Activator.CreateInstance(Get("ToneShift"),120,-13,17);
 {
     const string multi = "CRB.parts.1:{\"-1\":{\"Source\":\"stone\",\"Tint\":0},\"1000000\":{\"Source\":\"grass\",\"Tint\":12}}";
+    var partialFinish=(string)Call("SceneFinish","Recolored","CRB.parts.1:{\"2\":null,\"3\":{\"Source\":\"stone\"}}",91);
+    using var partialDoc=JsonDocument.Parse(partialFinish.Substring("CRB.parts.1:".Length));
+    Check(partialDoc.RootElement.GetProperty("3").GetProperty("Tint").GetInt32()==91);
+    Check(partialDoc.RootElement.TryGetProperty("-1",out _) && !partialDoc.RootElement.TryGetProperty("2",out _));
     var multiPaint = (string)Call("SceneFinish","Recolored",multi,13579);
     using var doc = JsonDocument.Parse(multiPaint.Substring("CRB.parts.1:".Length));
     Check(doc.RootElement.GetProperty("1000000").GetProperty("Tint").GetInt32()==13579);
@@ -88,6 +92,45 @@ var grade=Activator.CreateInstance(Get("ToneShift"),120,-13,17);
     var seenSlots = new HashSet<int>();
     for(int i=0;i<5000;i++)Check(seenSlots.Add(Index("rock"+i)));
     Check(indexRows.Count==5000 && !seenSlots.Contains(-1));
+    // Exercise the actual paint path on unloaded models without constructing Unity renderers.
+    var manager=Get("ModDataManager");
+    var slot=manager.GetField("currentData",flags);
+    var oldSlot=slot.GetValue(null);
+    var scene=(System.Collections.IDictionary)Get("SceneBuilderManager").GetField("_placed",flags).GetValue(null);
+    var modelType=Get("PlacedSceneModel");
+    var recordType=Get("SceneModelSaveEntry");
+    var fixture=Activator.CreateInstance(Get("ModSaveData"));
+    Get("ModSaveData").GetProperty("SceneModels",flags).SetValue(fixture,indexRows);
+    var paintIds=new List<string>{"structure"};
+    Check(scene.Count==0);
+    slot.SetValue(null,fixture);
+    var edit=(IDisposable)Call("ModDataManager","BeginSceneEdit");
+    try{
+        for(int i=0;i<5000;i++){
+            var id="rock"+i;
+            var model=System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(modelType);
+            modelType.GetField("UniqueId",flags).SetValue(model,id);
+            scene.Add(id,model);
+            paintIds.Add(id);
+        }
+        Call("SceneSelection","SetGroup",paintIds,false);
+        var targets=(string[])Call("SceneSelection","PaintTargets");
+        Check(targets.Length==5000 && targets[0]=="rock0" && targets[^1]=="rock4999");
+        foreach(string id in targets)Call("SceneFinish","PaintPlaced",scene[id],-1,false,null,13579);
+        Check(indexRows.Count==5000 && scene.Count==5000);
+        foreach(var row in indexRows)Check((int)recordType.GetProperty("TintRgb",flags).GetValue(row)==13579);
+        Check(!(bool)Call("SceneFinish","Commit",System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(modelType),null,1));
+        Console.WriteLine("Mixed selection and 5000 unloaded models painted in place PASS");
+    }finally{
+        Call("SceneSelection","Clear");
+        scene.Clear();
+        manager.GetField("pendingEdit",flags).SetValue(null,false);
+        edit.Dispose();
+        slot.SetValue(null,oldSlot);
+    }
+    var springType=Get("PortalViewModel").GetMethod("Stabilize",flags).GetParameters()[0].ParameterType;
+    Check(springType.GetMethod("LateUpdate",flags)?.ReturnType==typeof(void));
+    Check(springType.GetMethod("UpdateCameraLag",flags)?.ReturnType==typeof(void));
     float Weight(float dt)=>(float)Call("PortalViewModel","Blend",dt);
     Check(Weight(0)==0 && Weight(.02f)>0 && Weight(.02f)<1);
     Check(Math.Abs(1-Weight(.02f)-Math.Pow(1-Weight(.01f),2))<.00001);
@@ -504,6 +547,9 @@ VerifyLocalTiles(Load("ModSaveData",new{
     Polygons=new[]{new{UniqueId="floor",Verts=new[]{-100,2,2,-103,2,3,-104,2,4}}}
 }),true);
 Console.WriteLine("Unzoned buildings, models and floors without duplicate expansion or world rows PASS");
+bool ScanStructures(int floors,int details,bool arriving)=>(bool)Call("RestorePolicy","ScanStructures",floors,details,arriving);
+Check(ScanStructures(0,96,true) && !ScanStructures(1,96,true));
+Check(!ScanStructures(0,96,false) && ScanStructures(0,0,false));
 for(int mode=0;mode<=2;mode++){
     float Reach(bool terrain,float scale,int phase)=>(float)Call("RestorePolicy","Reach",mode,terrain,scale,phase);
     bool Release(float wait,bool remote,bool nearby,bool chart)=>(bool)Call("RestorePolicy","Release",mode,wait,remote,nearby,chart);
