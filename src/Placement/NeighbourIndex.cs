@@ -40,6 +40,7 @@ namespace SlimeCorralSpawn.Placement
         {
             internal GameObject Root;
             internal Bounds Box;
+            internal Vector3 Min, Max;
         }
 
         private static readonly List<Vecina> Cache = new List<Vecina>();
@@ -70,15 +71,24 @@ namespace SlimeCorralSpawn.Placement
 
             Result.Clear();
             float r2 = radio * radio;
+            Span<float> best = stackalloc float[MaxNearest];
             foreach (var item in Cache)
-                if (item.Box.SqrDistance(centro) <= r2) Result.Add(item);
-
-            // Solo las N más cercanas: con un rancho lleno dibujar/encastrar contra todas
-            // laguea y llena la pantalla de puntos. 3 alcanza para construir al lado.
-            if (Result.Count > MaxNearest)
             {
-                Result.Sort((a, b) => a.Box.SqrDistance(centro).CompareTo(b.Box.SqrDistance(centro)));
-                Result.RemoveRange(MaxNearest, Result.Count - MaxNearest);
+                float dx = Math.Max(0f, Math.Max(item.Min.x - centro.x, centro.x - item.Max.x));
+                float dy = Math.Max(0f, Math.Max(item.Min.y - centro.y, centro.y - item.Max.y));
+                float dz = Math.Max(0f, Math.Max(item.Min.z - centro.z, centro.z - item.Max.z));
+                float d = dx * dx + dy * dy + dz * dz;
+                if (d > r2 || (Result.Count == MaxNearest && d >= best[MaxNearest - 1])) continue;
+                if (Result.Count < MaxNearest) Result.Add(default);
+                int index = Result.Count - 1;
+                while (index > 0 && d < best[index - 1])
+                {
+                    best[index] = best[index - 1];
+                    Result[index] = Result[index - 1];
+                    index--;
+                }
+                best[index] = d;
+                Result[index] = item;
             }
             return Result;
         }
@@ -121,7 +131,7 @@ namespace SlimeCorralSpawn.Placement
                 // fuera justo cuando mas se lo necesita.
                 if (b.SqrDistance(centro) > r2) return;
 
-                Cache.Add(new Vecina { Root = go, Box = b });
+                Cache.Add(new Vecina { Root = go, Box = b, Min = b.min, Max = b.max });
             }
             catch { }
         }

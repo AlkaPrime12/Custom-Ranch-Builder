@@ -46,6 +46,18 @@ namespace SlimeCorralSpawn.Placement
         {
             if(part!=null)Record(Loc.Native("Quitar pieza","Remove part"),new ModSaveData{Structures=new(){part}},true);
         }
+        internal static void RemoveGroup(IEnumerable<string> ids, string label = null)
+        {
+            if (!ModDataManager.HasLoadedSlot()) return;
+            using var edit = ModDataManager.BeginSceneEdit();
+            var removed = ModDataManager.TakeSelection(new HashSet<string>(ids, StringComparer.Ordinal));
+            foreach (var e in removed.Structures) StructureManager.DeleteStructure(e.UniqueId, false);
+            foreach (var e in removed.SceneModels) SceneBuilderManager.RemoveFromWorld(e.UniqueId);
+            SceneSelection.Clear();
+            if (label != null && removed.Structures.Count + removed.SceneModels.Count > 0)
+                Record(label, removed, true);
+        }
+
         private static void Record(string name,ModSaveData delta,bool deleted)
         {
             var slot=ModDataManager.CurrentSlotId;
@@ -53,6 +65,7 @@ namespace SlimeCorralSpawn.Placement
             void Remove()
             {
                 if(!Valid())return;
+                using var edit = ModDataManager.BeginSceneEdit();
                 var current=ModDataManager.GetCurrentData();
                 foreach(var e in delta.Plots){
                     var plot=PlotData.Find(e.UniqueId);
@@ -64,36 +77,39 @@ namespace SlimeCorralSpawn.Placement
                     PlotData.Unregister(e.UniqueId);
                     current.Plots.RemoveAll(x=>x.UniqueId==e.UniqueId);
                 }
-                foreach(var e in delta.Structures){
-                    StructureManager.DeleteStructure(e.UniqueId,false);
-                    current.Structures.RemoveAll(x=>x.UniqueId==e.UniqueId);
+                var ids = new HashSet<string>(StringComparer.Ordinal);
+                if (delta.Polygons.Count > 0) {
+                    foreach (var e in delta.Polygons) ids.Add(e.UniqueId);
+                    PolygonTool.RemoveFromWorld(ids);
+                    current.Polygons.RemoveAll(x => x != null && ids.Contains(x.UniqueId));
+                    ids.Clear();
                 }
-                foreach(var e in delta.Polygons){
-                    PolygonTool.RemoveFromWorld(new[]{e.UniqueId});
-                    current.Polygons.RemoveAll(x=>x.UniqueId==e.UniqueId);
+                if (delta.Strokes.Count > 0) {
+                    foreach (var e in delta.Strokes) ids.Add(e.UniqueId);
+                    FreeDrawTool.RemoveFromWorld(ids);
+                    current.Strokes.RemoveAll(x => x != null && ids.Contains(x.UniqueId));
+                    ids.Clear();
                 }
-                foreach(var e in delta.Strokes){
-                    FreeDrawTool.RemoveFromWorld(new[]{e.UniqueId});
-                    current.Strokes.RemoveAll(x=>x.UniqueId==e.UniqueId);
-                }
-                foreach(var e in delta.SceneModels)SceneBuilderManager.RemovePlaced(e.UniqueId);
-                SceneSelection.Clear();
+                foreach (var e in delta.Structures) ids.Add(e.UniqueId);
+                foreach (var e in delta.SceneModels) ids.Add(e.UniqueId);
+                RemoveGroup(ids);
                 ModDataManager.QueueSceneSave();
             }
             void Restore()
             {
                 if(!Valid())return;
+                using var edit = ModDataManager.BeginSceneEdit();
                 var current=ModDataManager.GetCurrentData();
                 foreach(var e in delta.Plots)
                     if(!current.Plots.Exists(x=>x.UniqueId==e.UniqueId)){current.Plots.Add(e);PlotData.RegisterFromSave(e);}
                 foreach(var e in delta.Structures)
-                    if(!current.Structures.Exists(x=>x.UniqueId==e.UniqueId)){current.Structures.Add(e);StructureManager.RegisterFromSave(e);}
+                    if(StructureManager.GetSnapshot(e.UniqueId)==null){ModDataManager.SaveStructure(e, true);StructureManager.RegisterFromSave(e);}
                 foreach(var e in delta.Polygons)
                     if(!current.Polygons.Exists(x=>x.UniqueId==e.UniqueId)){current.Polygons.Add(e);PolygonTool.RegisterFromSave(e);}
                 foreach(var e in delta.Strokes)
                     if(!current.Strokes.Exists(x=>x.UniqueId==e.UniqueId)){current.Strokes.Add(e);FreeDrawTool.RegisterFromSave(e);}
                 foreach(var e in delta.SceneModels)
-                    if(SceneBuilderManager.FindPlacedInternal(e.UniqueId)==null){ModDataManager.SaveSceneModel(e);SceneBuilderManager.RegisterFromSave(e);}
+                    if(SceneBuilderManager.FindPlacedInternal(e.UniqueId)==null){ModDataManager.SaveSceneModel(e.Copy());SceneBuilderManager.RegisterFromSave(e);}
                 if(delta.SceneModels.Count>0)SceneBuilderManager.RequestSpawnRebuild();
                 ModDataManager.QueueSceneSave();
             }

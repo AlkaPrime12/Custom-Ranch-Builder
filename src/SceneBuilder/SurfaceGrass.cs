@@ -64,6 +64,8 @@ namespace SlimeCorralSpawn.SceneBuilder
         private static Mesh _mesh;
         private static Material _grass;
         private static float _nextScan, _nextLookup;
+        private static Il2CppArrayBase<Il2Cpp.DecoInstanceManager> candidates;
+        private static int candidateIndex;
         private static int _cursor;
         private static bool _hasFloors, _dirty;
 
@@ -84,6 +86,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             if(mesh==_mesh && shader==_grass)return;
             foreach(var layer in Layers.Values)layer.Retire();
             Layers.Clear();Surfaces.Clear();
+            candidates=null;
             _mesh=mesh;_grass=shader;
             _dirty=true;_refreshAfter=0;
         }
@@ -159,8 +162,11 @@ namespace SlimeCorralSpawn.SceneBuilder
 
         internal static void FinishChanged(PlacedSceneModel piece)
         {
-            if (Floors.TryGetValue(piece,out var patch)) Invalidate(patch);
-            else if (UnknownBounds.Contains(piece)) FloorAdded();
+            bool tracked = Floors.TryGetValue(piece, out var patch);
+            bool unknown = UnknownBounds.Contains(piece);
+            if (piece.LiveInstanceId != 0 && (tracked || unknown) != Eligible(piece)) Track(piece, true);
+            else if (tracked) Invalidate(patch);
+            else if (unknown) FloorAdded();
         }
 
         internal static void Track(PlacedSceneModel piece, bool attached)
@@ -210,6 +216,7 @@ namespace SlimeCorralSpawn.SceneBuilder
                 Pool.Push(tile);
             }
             Tiles.Clear();
+            candidates=null;
             _nextLookup=_nextScan=_refreshAfter=0;
             localChanges=false;
             _hasFloors=_dirty=true;
@@ -314,9 +321,17 @@ namespace SlimeCorralSpawn.SceneBuilder
         {
             if (_mesh != null && _grass != null && _mesh!=blades) return true;
             if (now < _nextLookup) return _mesh!=null && _grass!=null;
+            if (candidates == null)
+            {
+                candidates = Resources.FindObjectsOfTypeAll<Il2Cpp.DecoInstanceManager>();
+                candidateIndex = 0;
+            }
+            int stop = Math.Min(candidateIndex + 6, candidates.Length);
+            while (candidateIndex < stop)
+                if (UsePass(candidates[candidateIndex++])) { candidates = null; return true; }
+            if (candidateIndex < candidates.Length) return _mesh != null && _grass != null;
+            candidates = null;
             _nextLookup = now + 15f;
-            foreach (var manager in Resources.FindObjectsOfTypeAll<Il2Cpp.DecoInstanceManager>())
-                if (UsePass(manager)) return true;
             NativeSceneLoader.RequestGrassPass();
             if(!CustomSlimes.OceanWorlds.InWorld)return false;
             var grass=Placement.PlacementManager.GetSharedMaterial(Themes.MatKind.Grass);
@@ -420,11 +435,12 @@ namespace SlimeCorralSpawn.SceneBuilder
             return null;
         }
 
-        private static Layer Floor(Collider collider)
+        private static Layer Floor(in RaycastHit hit)
         {
-            if (collider == null) return null;
-            int id = collider.GetInstanceID();
+            int id = hit.colliderInstanceID;
             if (Surfaces.TryGetValue(id, out var layer)) return layer;
+            var collider = hit.collider;
+            if (collider == null) return null;
             for (var t = collider.transform; t != null; t = t.parent)
             {
                 var go = t.gameObject;
@@ -587,6 +603,9 @@ namespace SlimeCorralSpawn.SceneBuilder
                     foreach(int id in structures) Cover(Structures[id],x,z);
                 foreach(int id in LargeStructures) Cover(Structures[id],x,z);
             }
+            bool any = false;
+            foreach (uint row in rows) if (row != 0) { any = true; break; }
+            if (!any) return;
             void ExcludeBox(Vector3 min,Vector3 max)
             {
                 uint lines=SampleMask(min.z-z,max.z-z);
@@ -687,7 +706,7 @@ namespace SlimeCorralSpawn.SceneBuilder
                     var pos=(Vector3)m.GetColumn(3);
                     // Keep a decal off overhangs, removed surfaces and holes while grass tiles refresh.
                     if(!Physics.Raycast(pos+Vector3.up*24,Vector3.down,out var hit,24.2f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)||
-                       Mathf.Abs(hit.point.y-pos.y)>.08f||Floor(hit.collider)==null){
+                       Mathf.Abs(hit.point.y-pos.y)>.08f||Floor(hit)==null){
                         if(i<pool.Count&&pool[i]!=null)pool[i].gameObject.SetActive(false);
                         continue;
                     }
@@ -720,13 +739,13 @@ namespace SlimeCorralSpawn.SceneBuilder
             point.z += (((seed >> 8) & 255) / 255f - .5f) * .18f;
             if (!Physics.Raycast(point, Vector3.down, out var hit, 91f, Physics.DefaultRaycastLayers,
                                  QueryTriggerInteraction.Ignore) || hit.normal.y < .70f) return;
-            var layer = Floor(hit.collider);
-            if (layer == null) return;
             var contact=hit.point;
             if(exclusionsByRow[cell/Width] is {} exclusions)
                 foreach(var box in exclusions)
                     if(contact.x>=box.Min.x && contact.x<=box.Max.x && contact.z>=box.Min.z && contact.z<=box.Max.z &&
                        contact.y>=box.Min.y && contact.y<=box.Max.y)return;
+            var layer = Floor(hit); // Resolve a Unity collider only on the first hit per scan.
+            if (layer == null) return;
             var rotation = Quaternion.FromToRotation(Vector3.up, hit.normal) *
                            Quaternion.AngleAxis((seed >> 16) % 360, Vector3.up);
             if (hit.normal.y>.975f && seed%11==0 && _building.PendingWet.Count<24)
@@ -800,6 +819,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             Tiles.Clear(); Pool.Clear(); Pending.Clear(); Retired.Clear(); Work.Clear();
             _building = null;
             if(blades!=null)UnityEngine.Object.Destroy(blades);
+            candidates=null;
             blades=null;
             _mesh = null;
             _grass = null;

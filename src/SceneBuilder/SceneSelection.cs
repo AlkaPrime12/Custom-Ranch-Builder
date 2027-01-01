@@ -42,6 +42,11 @@ namespace SlimeCorralSpawn.SceneBuilder
         public static bool Contains(string uid)
             => !string.IsNullOrEmpty(uid) && members.Contains(uid);
 
+        internal static void CancelPendingCopies()
+        {
+            if (_duplicateBatch != null) SceneBuilderManager.CancelDupBatch(_duplicateBatch);
+        }
+
         public static void Clear()
         {
             _uids.Clear();members.Clear();Invalidate();
@@ -288,18 +293,8 @@ namespace SlimeCorralSpawn.SceneBuilder
         /// (las que nacen después por cola también se suman).</summary>
         public static List<string> Duplicate(Vector3 offset)
         {
-            var scenes = new List<string>();
-            var structures = new List<string>();
-            foreach (var uid in _uids)
-                if (UI.StructureManager.GetSnapshot(uid) != null) structures.Add(uid);
-                else scenes.Add(uid);
-            var created = SceneBuilderManager.DuplicateMany(scenes, offset);
-            foreach (var uid in structures)
-            {
-                string clone = UI.StructureManager.DuplicatePlacement(uid, offset);
-                if (!string.IsNullOrEmpty(clone)) created.Add(clone);
-            }
-            if (created.Count > 0 || SceneBuilderManager.HasDupPending)
+            var created = SceneBuilderManager.DuplicateMany(_uids, offset);
+            if (created.Count > 0 || SceneBuilderManager.PendingBatch(created))
             {
                 SelectCopies(created);
             }

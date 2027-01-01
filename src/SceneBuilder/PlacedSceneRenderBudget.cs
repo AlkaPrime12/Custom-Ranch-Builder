@@ -340,7 +340,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             foreach (var entry in Residents)
                 if (!entry.Hidden && entry.Suppressed==null && entry.HasBounds && DistanceSquared(entry,center,out _)<=radiusSquared &&
                     entry.Root != null && entry.Root != exclude && entry.Root.activeInHierarchy)
-                    output.Add(new NeighbourIndex.Vecina { Root = entry.Root, Box = entry.Bounds });
+                    output.Add(new NeighbourIndex.Vecina { Root = entry.Root, Box = entry.Bounds, Min = entry.Min, Max = entry.Max });
         }
 
         internal static PlacedSceneModel FindByRoot(GameObject root) =>

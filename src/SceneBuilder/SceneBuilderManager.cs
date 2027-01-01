@@ -216,16 +216,23 @@ namespace SlimeCorralSpawn.SceneBuilder
         }
 
         private static readonly Queue<DupJob> _dupQ = new();
+        private static readonly Dictionary<List<string>, int> pendingCopies = new();
+        private static void QueueCopy(DupJob job)
+        {
+            _dupQ.Enqueue(job);
+            pendingCopies.TryGetValue(job.Batch, out var count);
+            pendingCopies[job.Batch] = count + 1;
+        }
         internal static bool HasDupPending => _dupQ.Count > 0;
 
         internal static bool PendingBatch(List<string> batch)
         {
-            if(batch!=null)foreach(var job in _dupQ)if(ReferenceEquals(batch,job.Batch))return true;
-            return false;
+            return batch != null && pendingCopies.ContainsKey(batch);
         }
 
         internal static void CancelDupBatch(List<string> batch)
         {
+            if (batch == null || !pendingCopies.Remove(batch)) return;
             for(int i=_dupQ.Count;i>0;i--){
                 var job=_dupQ.Dequeue();
                 if(!ReferenceEquals(batch,job.Batch))_dupQ.Enqueue(job);
@@ -244,11 +251,12 @@ namespace SlimeCorralSpawn.SceneBuilder
             {
                 if (i < budget && (i==0 || System.Diagnostics.Stopwatch.GetTimestamp()<until))
                 {
-                    string neu = DuplicatePlaced(uids[i], offset);
+                    bool model = _placed.ContainsKey(uids[i]);
+                    string neu = model ? DuplicatePlaced(uids[i], offset) : UI.StructureManager.DuplicatePlacement(uids[i], offset);
                     if (!string.IsNullOrEmpty(neu)) { batch.Add(neu); }
-                    else _dupQ.Enqueue(new DupJob { SrcUid = uids[i], Offset = offset, Batch = batch });
+                    else if (model) QueueCopy(new DupJob { SrcUid = uids[i], Offset = offset, Batch = batch });
                 }
-                else _dupQ.Enqueue(new DupJob { SrcUid = uids[i], Offset = offset, Batch = batch });
+                else QueueCopy(new DupJob { SrcUid = uids[i], Offset = offset, Batch = batch });
             }
             return batch;
         }
@@ -263,12 +271,13 @@ namespace SlimeCorralSpawn.SceneBuilder
             {
                 if(i>0 && System.Diagnostics.Stopwatch.GetTimestamp()>=until)break;
                 var job = _dupQ.Dequeue();
-                if(!_placed.ContainsKey(job.SrcUid))continue;
-                string neu = DuplicatePlaced(job.SrcUid, job.Offset);
+                if (--pendingCopies[job.Batch] == 0) pendingCopies.Remove(job.Batch);
+                bool model = _placed.ContainsKey(job.SrcUid);
+                string neu = model ? DuplicatePlaced(job.SrcUid, job.Offset) : UI.StructureManager.DuplicatePlacement(job.SrcUid, job.Offset);
                 if (string.IsNullOrEmpty(neu))
                 {
                     job.Tries++;
-                    if (job.Tries < 120) _dupQ.Enqueue(job);
+                    if (model && job.Tries < 120) QueueCopy(job);
                     continue;
                 }
                 job.Batch?.Add(neu);
@@ -586,6 +595,8 @@ namespace SlimeCorralSpawn.SceneBuilder
 
         public static void UpdateRetry()
         {
+            if (_placed.Count == 0 && HasDupPending && !PlacedCellStreamer.WaitingForPlayer &&
+                !NativeSceneLoader.HeavyFrame && Placement.RealPlotFactory.ContextReady()) TickDupRetry();
             if (_placed.Count == 0 || !Placement.RealPlotFactory.ContextReady())
             {
                 _ctxSince = _arrivalSince = -1f;
@@ -613,7 +624,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             if (walkMissing == 0) _floorPhase = -1f;
             else if (_floorPhase < 0f) _floorPhase = now;
             bool floorsUrgent = FloorsFirst;
-            if(!floorsUrgent && HasDupPending)
+            if(!floorsUrgent && !NativeSceneLoader.HeavyFrame && HasDupPending)
                 try { TickDupRetry(); } catch (Exception ex) { ModEntry.LogErrorOnce("TickDupRetry", ex); }
             if (_deferredProps && !floorsUrgent && !_scanning && _workCursor>=_workList.Count) RequestSpawnRebuild();
             try { if(!CustomSlimes.ChartStartup.Active || Time.timeScale>0)TerrainLandingGuard.Tick(now, _ctxSince, walkMissing > 0); }
@@ -1231,6 +1242,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             }
             _placed.Clear();
             _dupQ.Clear();
+            pendingCopies.Clear();
             nextColliderRepair=0;
             PlacedSceneRenderBudget.Clear();
             PlacedCellStreamer.Clear();

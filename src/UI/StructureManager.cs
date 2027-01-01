@@ -468,6 +468,21 @@ namespace SlimeCorralSpawn.UI
             data.RootId=0;
         }
 
+        static readonly Queue<PlacedStructureData> movedFloors = new();
+        static readonly HashSet<PlacedStructureData> pendingFloors = new();
+
+        static void RefreshMovedFloors()
+        {
+            long until = System.Diagnostics.Stopwatch.GetTimestamp() + System.Diagnostics.Stopwatch.Frequency / 2500;
+            for (int i = 0; i < 8 && movedFloors.TryDequeue(out var data); i++)
+            {
+                pendingFloors.Remove(data);
+                if (data.RootId != 0 && byRoot.TryGetValue(data.RootId, out var current) && current == data)
+                    TrackFloor(data);
+                if (System.Diagnostics.Stopwatch.GetTimestamp() >= until) break;
+            }
+        }
+
         static void TrackFloor(PlacedStructureData data)
         {
             if (!data.Floor || !data.LinkedObject) return;
@@ -912,7 +927,8 @@ namespace SlimeCorralSpawn.UI
                 Unlink(data);
                 _placed.Remove(uniqueId);
             }
-            if (persist) ModDataManager.RemoveStructure(uniqueId);
+            if (!persist) return;
+            ModDataManager.RemoveStructure(uniqueId);
             ModEntry.Instance?.LoggerInstance.Msg($"[Structures] Borrada: {uniqueId}");
         }
 
@@ -1060,6 +1076,7 @@ namespace SlimeCorralSpawn.UI
         public static void UpdateRetry()
         {
             if (SceneBuilder.PlacedCellStreamer.WaitingForPlayer) return;
+            if (movedFloors.Count > 0 && !SceneBuilder.NativeSceneLoader.HeavyFrame) RefreshMovedFloors();
             if (surfaces.Count>0 && !HasPendingFloorRestore() && !SceneBuilder.NativeSceneLoader.HeavyFrame) PumpSurface();
             if (_placed.Count == 0)
             {
@@ -1133,6 +1150,8 @@ namespace SlimeCorralSpawn.UI
                 kv.Value.LinkedObject = null;
             }
             surfaces.Clear();
+            movedFloors.Clear();
+            pendingFloors.Clear();
             RefreshRestore();
             _restoreWaitStart = -1f;
         }
@@ -1148,6 +1167,8 @@ namespace SlimeCorralSpawn.UI
             byRoot.Clear();
             Interactions.Clear();
             surfaces.Clear();
+            movedFloors.Clear();
+            pendingFloors.Clear();
             SceneBuilder.SurfaceGrass.ClearStructures();
             _placed.Clear();
             RefreshRestore();
@@ -1169,8 +1190,8 @@ namespace SlimeCorralSpawn.UI
         private static string NewUid() => "SCS_STRUCT_" + Guid.NewGuid().ToString("N");
 
         private static Vector3 Size(float scale, float[] xyz) => xyz != null && xyz.Length == 3 &&
-            float.IsFinite(xyz[0]) && xyz[0] > 0f && float.IsFinite(xyz[1]) && xyz[1] > 0f &&
-            float.IsFinite(xyz[2]) && xyz[2] > 0f ? new Vector3(xyz[0], xyz[1], xyz[2]) : Vector3.one * scale;
+            float.IsFinite(xyz[0]) && xyz[0] != 0f && float.IsFinite(xyz[1]) && xyz[1] != 0f &&
+            float.IsFinite(xyz[2]) && xyz[2] != 0f ? new Vector3(xyz[0], xyz[1], xyz[2]) : Vector3.one * scale;
 
         private static GameObject SpawnStructure(StructureDefinition def, Vector3 position, Quaternion rotation, float scale, float sizeX, float sizeZ, string uniqueId, bool save, int mat = -1, float[] tint = null, float[] scaleXYZ = null,string surface=null)
         {
@@ -1288,13 +1309,13 @@ namespace SlimeCorralSpawn.UI
         {
             if (string.IsNullOrEmpty(uid) || !_placed.TryGetValue(uid, out var data)) return false;
             data.Position = position; data.Rotation = rotation;
-            data.Scale = (scale.x + scale.y + scale.z) / 3f;
+            data.Scale = (Math.Abs(scale.x) + Math.Abs(scale.y) + Math.Abs(scale.z)) / 3f;
             data.ScaleXYZ = new[] { scale.x, scale.y, scale.z };
             if (data.LinkedObject != null)
             {
                 var t = data.LinkedObject.transform;
                 t.position = position; t.rotation = rotation; t.localScale = scale;
-                TrackFloor(data);
+                if (data.Floor && pendingFloors.Add(data)) movedFloors.Enqueue(data);
             }
             Persist(data, defer: true);
             return true;

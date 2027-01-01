@@ -934,15 +934,17 @@ namespace SlimeCorralSpawn.SceneBuilder
             if (SceneSelection.HasAny)
             {
                 var created = SceneSelection.Duplicate(Vector3.zero);
-                if (created.Count == 0 && !SceneBuilderManager.HasDupPending)
+                if (created.Count == 0 && !SceneBuilderManager.PendingBatch(created))
                 {
                     SetNotice(Loc.T("st_loading"));
                     return;
                 }
+                var slot = SaveData.ModDataManager.CurrentSlotId;
                 Placement.UndoStack.PushCustom(Loc.T("undo_dup"), () =>
                 {
+                    if (slot != SaveData.ModDataManager.CurrentSlotId) return;
                     SceneBuilderManager.CancelDupBatch(created);
-                    for (int i = 0; i < created.Count; i++) SceneSelection.Remove(created[i]);
+                    Placement.BuildHistory.RemoveGroup(created);
                 });
                 SetMode(Mode.Move);
                 return;
@@ -1186,33 +1188,8 @@ namespace SlimeCorralSpawn.SceneBuilder
 
         private static void DeleteSelection()
         {
-            var uids = new List<string>();
-            for (int i = 0; i < SceneSelection.Uids.Count; i++) uids.Add(SceneSelection.Uids[i]);
-            var pack = new List<(string zone, string key, Vector3 pos, Quaternion rot, Vector3 mul)>();
-            var structures = new List<SaveData.StructureSaveEntry>();
-            for (int i = 0; i < uids.Count; i++)
-            {
-                var structure = UI.StructureManager.GetSnapshot(uids[i]);
-                if (structure != null) { structures.Add(structure); continue; }
-                if (!SceneBuilderManager.TryGet(uids[i], out var pos, out var rot, out var mul, out _)) continue;
-                SceneBuilderManager.TryMeta(uids[i], out var zone, out var key);
-                pack.Add((zone, key, pos, rot, mul));
-            }
-            SceneSelection.Clear();
-            for (int i = 0; i < uids.Count; i++) SceneSelection.Remove(uids[i]);
-            Placement.UndoStack.PushCustom(Loc.T("undo_delete"), () =>
-            {
-                foreach (var structure in structures)
-                {
-                    UI.StructureManager.RegisterFromSave(structure);
-                    SaveData.ModDataManager.SaveStructure(structure, defer: true);
-                }
-                for (int i = 0; i < pack.Count; i++)
-                {
-                    var info = SceneModelLibrary.FindModel(pack[i].zone, pack[i].key);
-                    if (info != null) SceneBuilderManager.PlaceAndSave(info, pack[i].pos, pack[i].rot, pack[i].mul, null);
-                }
-            });
+            SceneSelection.CancelPendingCopies();
+            Placement.BuildHistory.RemoveGroup(SceneSelection.Uids, Loc.T("undo_delete"));
         }
 
         private static void RunScaleGizmo(Camera cam, Bounds bounds, Transform ghost)

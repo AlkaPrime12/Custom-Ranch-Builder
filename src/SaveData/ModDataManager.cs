@@ -658,6 +658,28 @@ namespace SlimeCorralSpawn.SaveData
             return slot < 0 ? null : models[slot];
         }
 
+        internal static ModSaveData TakeSelection(HashSet<string> ids)
+        {
+            var removed = new ModSaveData();
+            if (ids.Count == 0 || currentData == null) return removed;
+            currentData.SceneModels?.RemoveAll(row =>
+            {
+                if (row?.UniqueId == null || !ids.Contains(row.UniqueId)) return false;
+                removed.SceneModels.Add(row);
+                return true;
+            });
+            currentData.Structures?.RemoveAll(row =>
+            {
+                if (row?.UniqueId == null || !ids.Contains(row.UniqueId)) return false;
+                removed.Structures.Add(row);
+                return true;
+            });
+            if (removed.SceneModels.Count > 0) { _indexedModels = null; SceneSlots.Clear(); }
+            if (removed.Structures.Count > 0) { editStructures = null; structureSlots.Clear(); }
+            if (removed.SceneModels.Count + removed.Structures.Count > 0) QueueSceneSave();
+            return removed;
+        }
+
         public static void RemoveSceneModel(string uniqueId)
         {
             if (currentData == null || currentData.SceneModels == null) return;
@@ -1088,6 +1110,8 @@ namespace SlimeCorralSpawn.SaveData
     [System.Serializable]
     public class SceneModelSaveEntry
     {
+        internal SceneModelSaveEntry Copy() => (SceneModelSaveEntry)MemberwiseClone();
+
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         public string Finish { get; set; }
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]

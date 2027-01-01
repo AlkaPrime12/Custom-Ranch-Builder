@@ -144,6 +144,21 @@ var grade=Activator.CreateInstance(Get("ToneShift"),120,-13,17);
         foreach(var row in indexRows)Check((int)recordType.GetProperty("TintRgb",flags).GetValue(row)==13579);
         Check(!(bool)Call("SceneFinish","Commit",System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(modelType),null,1));
         Console.WriteLine("Mixed selection and 5000 unloaded models painted in place PASS");
+        var batchIds = new HashSet<string>();
+        for(int i=0;i<5000;i+=2){batchIds.Add("floor"+i);batchIds.Add("rock"+i);}
+        var batchDelta = Call("ModDataManager","TakeSelection",batchIds);
+        var batchModels = (System.Collections.IList)Get("ModSaveData").GetProperty("SceneModels").GetValue(batchDelta);
+        var batchFloors = (System.Collections.IList)Get("ModSaveData").GetProperty("Structures").GetValue(batchDelta);
+        Check(batchModels.Count==2500 && batchFloors.Count==2500 && indexRows.Count==2500 && structures.Count==2500);
+        Check(Index("rock0")==-1 && Index("rock4999")>=0);
+        foreach(var row in batchModels)Call("ModDataManager","SaveSceneModel",Call(row,"Copy"));
+        foreach(var row in batchFloors)saveStructure.Invoke(null,new[]{row,(object)true});
+        Check(indexRows.Count==5000 && structures.Count==5000);
+        var batchRestored = Call("ModDataManager","FinishTarget","rock0");
+        Check((int)recordType.GetProperty("TintRgb").GetValue(batchRestored)==13579);
+        Check((string)surface.GetValue(Call("ModDataManager","FindStructure",structures,"floor32"))=="CRB.mat/Grass");
+        Check((string)surface.GetValue(Call("ModDataManager","FindStructure",structures,"floor17"))=="CRB.mat/Stone");
+        Console.WriteLine("Mixed batch delete and restore across 10000 entries PASS");
     }finally{
         Call("SceneSelection","Clear");
         scene.Clear();
