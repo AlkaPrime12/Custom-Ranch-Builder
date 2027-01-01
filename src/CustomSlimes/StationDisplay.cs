@@ -53,12 +53,9 @@ namespace SlimeCorralSpawn.CustomSlimes
             if(signal!=null)FaceImage(radio,signal,0,0,123,125,Color.white);
             else if(m!=null && !z.Accepted)FaceText(radio,"!",0,0,86,102,76);
             if(m==null || !z.Accepted || m.Needs.Length==0 || !MissionRegions.Enough(m))return;
-            var face=ScreenFace(parent,new Vector3(3.17f,.57f,1.23f),.0021f);
+            var mouth=intake.localPosition;
+            var face=ScreenFace(parent,new Vector3(mouth.x,2.37f,mouth.z+.1f),.0021f);
             face.name="CRB.Delivery";
-            if(intake!=null){
-                face.rotation=intake.rotation;
-                face.position=intake.position-intake.forward*.035f;
-            }
             FaceImage(face,null,0,0,540,141,new Color(.17f,.86f,.95f));
             FaceImage(face,null,0,0,528,129,new Color(.035f,.19f,.35f));
             var icon=MissionItems.Speaker(m.RancherId)?.GetIcon();

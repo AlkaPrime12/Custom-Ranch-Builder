@@ -101,19 +101,44 @@ namespace SlimeCorralSpawn.CustomSlimes
             if(count!=0)return result;
             Object.Destroy(result);return null;
         }
+        // Keep only the shell and the position of the game's collection trigger.
+        // A live SiloCatcher would put mission items into the ranch inventory.
+        static GameObject FindRefinery(){
+            foreach(var catcher in Resources.FindObjectsOfTypeAll<Il2Cpp.SiloCatcher>()){
+                if(!catcher || catcher.Type!=Il2Cpp.SiloCatcherType.REFINERY)continue;
+                var gadget=catcher.GetComponentInParent<Il2CppMonomiPark.SlimeRancher.World.Gadget>(true);
+                Transform source=gadget ? gadget.transform : null;
+                if(!source){
+                    var t=catcher.transform;
+                    for(int i=0;i<5 && t;i++,t=t.parent){
+                        if(t.name.Contains("refiner",StringComparison.OrdinalIgnoreCase) &&
+                            t.GetComponentsInChildren<MeshRenderer>(true).Length is >0 and <80)source=t;
+                    }
+                }
+                if(!source || source.GetComponentInChildren<CommStation>(true))continue;
+                var shell=Visual(source);
+                if(!shell)continue;
+                var point=catcher.transform.position;
+                if(catcher.GetComponent<SphereCollider>() is {} sphere)point=catcher.transform.TransformPoint(sphere.center);
+                else if(catcher.GetComponent<BoxCollider>() is {} box)point=catcher.transform.TransformPoint(box.center);
+                var port=new GameObject("CRB.Port").transform;
+                port.SetParent(shell.transform,false);
+                port.localPosition=source.InverseTransformPoint(point);
+                return shell;
+            }
+            return null;
+        }
+
+        internal static bool CanReceive(AreaZoneSaveEntry z,string station,int step) =>
+            z!=null && z.Step==step && z.Accepted && z.Pending is { } mission &&
+            mission.StationId==station && mission.Needs.Length>0 && MissionRegions.Enough(mission);
+
         static void Discover(){
             if((comm!=null && available!=null && refinery!=null) || Time.unscaledTime<retry)return;
-            retry=Time.unscaledTime+10;
-            if(refinery==null)foreach(var donor in Resources.FindObjectsOfTypeAll<ResourceDepositor>()){
-                if(!donor||donor.name=="CRB.Intake")continue;
-                var t=donor.transform;
-                for(int i=0;i<5 && t!=null;i++,t=t.parent){
-                    if(!t.name.Contains("refiner",StringComparison.OrdinalIgnoreCase))continue;
-                    var meshes=t.GetComponentsInChildren<MeshRenderer>(true);
-                    if(meshes.Length is >0 and <80)refinery=Visual(t);
-                    if(refinery!=null)break;
-                }
-                if(refinery!=null)break;
+            retry=Time.unscaledTime+15;
+            if(!refinery){
+                try{refinery=FindRefinery();}
+                catch(Exception e){ModEntry.LogErrorOnce("Intercom.Refinery",e);}
             }
             // Transform.Find also resolves inactive sectors. Never force a sector
             // to load or activate the original intercom.
@@ -177,14 +202,14 @@ namespace SlimeCorralSpawn.CustomSlimes
             Transform signal;
             WorldMission shown;
             string lastDisplay;
-            internal Vector3 Button(bool intake)=>root.transform.TransformPoint(intake?new Vector3(3.17f,.39f,1.23f):new Vector3(0,1.02f,.63f));
+            internal Vector3 Button(bool intake)=>root.transform.TransformPoint(intake?new Vector3(2.9f,.38f,1.23f):new Vector3(0,1.02f,.63f));
             internal void Show(AreaZoneSaveEntry z){
                 var m=z.Pending?.StationId==definition.Id?z.Pending:null;
                 int choice=z.ForStation(definition.Id);
                 var state=HasMailbox.ToString()+choice.ToString()+":"+z.Step+(z.Accepted?"A":"B")+string.Join(",",z.Delivered);
                 if(display!=null && OceanWorlds.PlayerPosition is Vector3 eye){
                     var screen=display.transform.Find("CRB.Delivery");
-                    if(screen!=null)screen.localRotation=Quaternion.Euler(0,root.transform.InverseTransformPoint(eye).z>1.23f?180:0,0);
+                    if(screen!=null)screen.localRotation=Quaternion.Euler(0,root.transform.InverseTransformPoint(eye).z>screen.localPosition.z?180:0,0);
                 }
                 if(shown==m && lastDisplay==state && display!=null)return;
                 if(display!=null)Object.Destroy(display);
@@ -192,7 +217,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                 display.transform.SetParent(root.transform,false);
                 shown=m;lastDisplay=state;
                 if(m!=null)CallArt.Warm(m);
-                RanchScreen.StationDisplay(display.transform,z,m,choice<0?unavailable:z.Active(choice)?available:alert,signal,null);
+                RanchScreen.StationDisplay(display.transform,z,m,choice<0?unavailable:z.Active(choice)?available:alert,signal,receiver.transform);
             }
             internal void Hint(bool show,bool intake){
                 if(!show){if(useHint!=null && useHint.activeSelf)useHint.SetActive(false);return;}
@@ -235,36 +260,52 @@ namespace SlimeCorralSpawn.CustomSlimes
                     paint.SetColor("_Color",color);paint.SetColor("_BaseColor",color);
                     part.GetComponent<Renderer>().SetPropertyBlock(paint);
                 }
-                if(refinery)Place(refinery,mailbox.transform,new(2.9f,0,.37f),2.1f);
-                else if(comm)Place(comm,mailbox.transform,new(2.9f,0,.37f),1.95f);
+                var mouth=new Vector3(2.9f,1.15f,1.07f);
+                if(refinery){
+                    var shell=Place(refinery,mailbox.transform,new(2.9f,0,.37f),2.1f);
+                    var port=shell.transform.Find("CRB.Port");
+                    if(port){
+                        var local=mailbox.transform.InverseTransformPoint(port.position);
+                        var direction=new Vector3(local.x-2.9f,0,local.z-.37f);
+                        if(Usable(local) && direction.sqrMagnitude>.01f && direction.sqrMagnitude<4f &&
+                           local.y>.25f && local.y<2.2f){
+                            var turn=Quaternion.FromToRotation(direction.normalized,Vector3.forward);
+                            var pivot=new Vector3(2.9f,0,.37f);
+                            shell.transform.localPosition=pivot+turn*(shell.transform.localPosition-pivot);
+                            shell.transform.localRotation=turn*shell.transform.localRotation;
+                            mouth=pivot+turn*(local-pivot);
+                        }
+                    }
+                }
                 else{
-                    Part(new(2.9f,.78f,.37f),new(1.65f,1.56f,1.18f),new(.04f,.28f,.32f));
-                    Part(new(2.9f,1.6f,.37f),new(1.74f,.19f,1.29f),new(.96f,.62f,.21f));
+                    Part(new(2.9f,.84f,.37f),new(1.65f,1.68f,1.18f),new(.04f,.28f,.32f));
+                    Part(new(2.9f,1.76f,.37f),new(1.74f,.19f,1.29f),new(.96f,.62f,.21f));
+                    void Ring(float diameter,float depth,Color color){
+                        var disc=GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                        disc.GetComponent<Collider>().enabled=false;
+                        disc.transform.SetParent(mailbox.transform,false);
+                        disc.transform.localPosition=mouth+Vector3.forward*depth;
+                        disc.transform.localRotation=Quaternion.Euler(90,0,0);
+                        disc.transform.localScale=new(diameter,.055f,diameter);
+                        var block=new MaterialPropertyBlock();
+                        block.SetColor("_Color",color);block.SetColor("_BaseColor",color);
+                        disc.GetComponent<Renderer>().SetPropertyBlock(block);
+                    }
+                    Ring(1.27f,-.08f,new(.96f,.62f,.21f));
+                    Ring(1.10f,-.04f,new(.13f,.92f,.89f));
+                    Ring(.91f,0,new(.015f,.04f,.11f));
                 }
                 root.transform.rotation=Quaternion.Euler(0,s.Yaw,0);
                 root.transform.localScale=Vector3.one*s.Scale;
-                // A temporary drop-off only accepts materials for the active story.
-                var target=GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                target.GetComponent<Collider>().enabled=false;
-                target.transform.SetParent(mailbox.transform,false);
-                target.transform.localPosition=new Vector3(2.9f,1.15f,1.07f);
-                target.transform.localRotation=Quaternion.Euler(90,0,0);
-                target.transform.localScale=new Vector3(.98f,.045f,.98f);
-                var block=new MaterialPropertyBlock();
-                block.SetColor("_Color",new Color(.13f,.92f,.89f));
-                block.SetColor("_BaseColor",new Color(.13f,.92f,.89f));
-                target.GetComponent<Renderer>().SetPropertyBlock(block);
-                if(refinery)target.SetActive(false);
                 receiver=new GameObject("CRB.Intake");receiver.SetActive(false);
                 receiver.transform.SetParent(root.transform,false);
-                receiver.transform.localPosition=target.transform.localPosition;
+                receiver.transform.localPosition=mouth;
                 var trigger=receiver.AddComponent<SphereCollider>();
                 trigger.radius=.75f;trigger.isTrigger=true;
             }
             internal void Bind(AreaZoneSaveEntry z){
                 bool guest=Multiplayer.IsActive && Multiplayer.IsClient;
-                bool accept=guest==ModDataManager.IsGuest && z.Accepted &&
-                    z.Pending?.StationId==definition.Id && z.Pending.Needs.Length>0 && MissionRegions.Enough(z.Pending);
+                bool accept=guest==ModDataManager.IsGuest && CanReceive(z,definition.Id,z.Step);
                 accepting=accept;
                 if(guest && (OceanWorlds.PlayerPosition is not Vector3 p || (At(z,definition)-p).sqrMagnitude>30*30))accept=false;
                 if(!accept){
@@ -296,7 +337,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             }
             bool Refresh(){
                 allowed.ClearMembers();
-                if(bound==null || step!=bound.Step || !bound.Accepted || !MissionRegions.Enough(bound.Pending))return false;
+                if(!CanReceive(bound,definition.Id,step))return false;
                 bool any=false;
                 for(int i=0;i<bound.Pending.Needs.Length;i++){
                     var need=bound.Pending.Needs[i];
