@@ -1300,22 +1300,6 @@ namespace SlimeCorralSpawn.SceneBuilder
         public static PlacedRef FindPlacedByRayBounds(Ray ray,int liquid=0,float distance=500f) =>
             ToRef(PlacedSceneRenderBudget.FindByRay(ray,distance,liquid));
 
-        /// <summary>Quita la vegetación (plantas/pasto/agua colocados por el jugador) cuya posición cae dentro de la
-        /// caja dada. Lo usa la colocación de plots para limpiar la vegetación de abajo.</summary>
-        public static void RemovePlacedVegetationInBox(Bounds box)
-        {
-            var toRemove = new System.Collections.Generic.List<string>();
-            foreach (var kv in _placed)
-            {
-                var p = kv.Value; if (p == null) continue;
-                if (!box.Contains(p.Position)) continue;
-                var info = SceneModelLibrary.FindModel(p.Zone, p.Key);
-                if (info != null && (!SceneModelLibrary.ShouldCollide(info) || SceneModelLibrary.IsBush(info)))
-                    toRemove.Add(p.UniqueId);
-            }
-            foreach (var uid in toRemove) RemovePlaced(uid);
-        }
-
         /// <summary>UniqueId del modelo colocado cuyo GameObject raíz es el dado (null si no es nuestro).
         /// Lo usa el Ctrl+Z para saber QUÉ acaba de colocarse y poder deshacerlo.</summary>
         public static string UidOf(GameObject obj)

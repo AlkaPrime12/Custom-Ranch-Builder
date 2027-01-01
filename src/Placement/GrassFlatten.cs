@@ -48,6 +48,15 @@ namespace SlimeCorralSpawn.Placement
 
         private static GameObject _donante;
         private static bool _sinDonante;
+        private static Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppArrayBase<ParticleSystemRenderer> candidates;
+        private static GameObject fallback;
+        private static int cursor;
+        internal static bool Prepare()
+        {
+            if (_donante || _sinDonante) return true;
+            FindDonante();
+            return _donante || _sinDonante;
+        }
         private static int _diag = 3;
         private static int _diagPuesto = 3;
 
@@ -64,7 +73,7 @@ namespace SlimeCorralSpawn.Placement
                 return true;
             }
 
-            var donante = FindDonante();
+            var donante = _donante;
             if (donante == null) return false;
 
             GameObject clon;
@@ -179,15 +188,21 @@ namespace SlimeCorralSpawn.Placement
 
             try
             {
-                var todos = Resources.FindObjectsOfTypeAll<ParticleSystemRenderer>();
-
-                if (todos != null)
+                if(candidates==null)
                 {
-                    GameObject dePrefab = null;
-
-                    for (int i = 0; i < todos.Length; i++)
+                    candidates=Resources.FindObjectsOfTypeAll<ParticleSystemRenderer>();
+                    cursor=0;
+                    if(candidates!=null)return null;
+                }
+                if(candidates!=null)
+                {
+                    long deadline=System.Diagnostics.Stopwatch.GetTimestamp()+System.Diagnostics.Stopwatch.Frequency/5000;
+                    int first=cursor;
+                    int stop=Math.Min(first+48,candidates.Length);
+                    while(cursor<stop)
                     {
-                        var r = todos[i];
+                        if(cursor>first && cursor%4==0 && System.Diagnostics.Stopwatch.GetTimestamp()>=deadline)return null;
+                        var r=candidates[cursor++];
                         if (r == null) continue;
 
                         string sh;
@@ -208,13 +223,16 @@ namespace SlimeCorralSpawn.Placement
 
                         if (enEscena) { _donante = go; break; }
 
-                        dePrefab ??= go;
+                        if(!fallback)fallback=go;
                     }
 
-                    _donante ??= dePrefab;
+                    if(!_donante && cursor<candidates.Length)return null;
+                    if(!_donante)_donante=fallback;
                 }
             }
             catch (Exception ex) { ModEntry.LogErrorOnce("GrassFlatten.FindDonante", ex); }
+            candidates=null;
+            fallback=null;
 
             if (_donante == null)
             {
@@ -250,7 +268,9 @@ namespace SlimeCorralSpawn.Placement
         internal static void Reset()
         {
             Puestos.Clear();
-            _donante = null;
+            _donante = fallback = null;
+            candidates=null;
+            cursor=0;
             _sinDonante = false;
             _diag = 3;
             _diagPuesto = 3;

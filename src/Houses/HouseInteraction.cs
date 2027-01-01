@@ -65,10 +65,9 @@ namespace SlimeCorralSpawn.Houses
                 if (cam == null) return null;
                 Vector3 p = cam.transform.position;
                 Transform best = null; float bd = DoorDist * DoorDist;
-                foreach (var h in UI.StructureManager.GetHouseObjects())
+                foreach (var item in UI.StructureManager.Interactions.Values)
                 {
-                    if (h == null) continue;
-                    Transform d = h.transform.Find("SCS_Door");
+                    Transform d = item.Door;
                     if (d == null) continue;
                     float dist = (d.position - p).sqrMagnitude;
                     if (dist < bd) { bd = dist; best = d; }
@@ -97,19 +96,17 @@ namespace SlimeCorralSpawn.Houses
                 if (cam == null) return null;
                 Vector3 p = cam.transform.position;
                 GameObject best = null; float bd = NearDist * NearDist;
-                foreach (var h in UI.StructureManager.GetHouseObjects())
+                foreach (var item in UI.StructureManager.Interactions.Values)
                 {
-                    if (h == null) continue;
-                    float d = (h.transform.position - p).sqrMagnitude;
-                    if (d < bd) { bd = d; best = h; }
-                }
-                foreach (var s in UI.StructureManager.GetPlacedObjects())
-                {
-                    if (s == null) continue;
-                    Transform bed = s.transform.Find("SCS_Bed");
-                    if (bed == null) continue;
-                    float d = (bed.position - p).sqrMagnitude;
-                    if (d < bd) { bd = d; best = s; }
+                    if (!item.Root) continue;
+                    if (item.House)
+                    {
+                        float center = (item.Root.transform.position - p).sqrMagnitude;
+                        if (center < bd) { bd = center; best = item.Root; }
+                    }
+                    if (item.Bed == null) continue;
+                    float d = (item.Bed.position - p).sqrMagnitude;
+                    if (d < bd) { bd = d; best = item.Root; }
                 }
                 return best;
             }

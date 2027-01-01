@@ -158,6 +158,12 @@ namespace SlimeCorralSpawn.SceneBuilder
                 item.Root.activeInHierarchy && !item.Model.Editing;
         }
         internal static PlacedSceneModel ResidentAt(int index) => Residents[index].Model;
+        internal static bool OverlapsPlot(int index,Vector3 min,Vector3 max)
+        {
+            var entry=Residents[index];
+            return entry.HasBounds && Placement.GrassHider.Touches(entry.Min,entry.Max,min,max);
+        }
+
         internal static bool TryBounds(int id, out Bounds bounds)
         {
             bounds = default;

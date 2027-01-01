@@ -13,77 +13,40 @@ namespace SlimeCorralSpawn.Placement
     /// colocó el jugador debajo. Se re-aplica cada vez que el plot aparece (colocar + recargar).</summary>
     public static class PlotVegetationClear
     {
-        /// <summary>
-        /// Pide hundir el pasto bajo una parcela. Se reintenta hasta que la parcela tenga mallas.
-        /// </summary>
-        /// <remarks>
-        /// <para>
-        /// ★ POR QUE HACE FALTA REINTENTAR ★
-        /// </para>
-        /// <para>
-        /// Esto se llama JUSTO DESPUES de crear la parcela, y en ese instante la parcela todavia no tiene
-        /// renderers: el juego arma su modelo mas tarde. Sin mallas no hay huella que calcular, asi que
-        /// TryGetBounds devolvia false y la funcion se rendia EN SILENCIO. Dos intentos de arreglo se
-        /// fueron investigando el SDF cuando el problema era que nunca se llegaba a mirarlo.
-        /// </para>
-        /// <para>
-        /// Ahora la parcela entra en una cola y se reintenta cada frame hasta que aparezcan sus mallas.
-        /// Y si se agota el plazo, se dice — un camino que se rinde en silencio hace perder pasadas
-        /// enteras persiguiendo el sintoma equivocado.
-        /// </para>
-        /// </remarks>
+        // Plot meshes can arrive after their root. Coalesce moves and keep all
+        // vegetation work off the synchronous plot restoration path.
         public static void ClearUnder(GameObject plotGo)
         {
-            if (plotGo == null) return;
-
-            // Si ya tiene mallas, se resuelve en el acto y no entra a la cola.
-            if (TryGetBounds(plotGo, out Bounds b)) { Apply(plotGo, b); return; }
-
+            if (!plotGo) return;
+            if (!_pending.ContainsKey(plotGo)) _queue.Enqueue(plotGo);
             _pending[plotGo] = Time.time + WaitSeconds;
-
-            if (_diag > 0)
-            {
-                _diag--;
-                try { ModEntry.LogInfo($"[Pasto] '{plotGo.name}' todavia no tiene mallas; se reintenta hasta {WaitSeconds:0}s."); }
-                catch { }
-            }
         }
 
-        /// <summary>Cuanto se espera a que la parcela arme su modelo.</summary>
         private const float WaitSeconds = 12f;
 
         private static readonly Dictionary<GameObject, float> _pending = new Dictionary<GameObject, float>();
-        private static readonly List<GameObject> _done = new List<GameObject>();
+        private static readonly Queue<GameObject> _queue = new();
 
         /// <summary>Reintenta las parcelas en cola. Lo llama el Update del mod.</summary>
         internal static void Tick()
         {
-            if (_pending.Count == 0) return;
-
-            _done.Clear();
-
-            foreach (var kv in _pending)
+            if (_queue.Count==0 || SceneBuilder.SceneBuilderManager.PrioritizingFloors ||
+                SceneBuilder.NativeSceneLoader.HeavyFrame || !GrassFlatten.Prepare()) return;
+            long until=System.Diagnostics.Stopwatch.GetTimestamp()+System.Diagnostics.Stopwatch.Frequency/3000;
+            int count=Math.Min(4,_queue.Count);
+            for(int i=0;i<count && (i==0 || System.Diagnostics.Stopwatch.GetTimestamp()<until);i++)
             {
-                var go = kv.Key;
-
-                if (go == null) { _done.Add(go); continue; }
-
-                if (TryGetBounds(go, out Bounds b))
+                var go=_queue.Dequeue();
+                if (!_pending.TryGetValue(go,out var expires)) continue;
+                if (go==null) { _pending.Remove(go); continue; }
+                if (TryGetBounds(go,out var bounds))
                 {
-                    Apply(go, b);
-                    _done.Add(go);
-                    continue;
+                    _pending.Remove(go);
+                    Apply(go,bounds);
                 }
-
-                if (Time.time >= kv.Value)
-                {
-                    _done.Add(go);
-                    try { ModEntry.LogInfo($"[Pasto] '{go.name}' nunca mostro mallas en {WaitSeconds:0}s; se abandona."); }
-                    catch { }
-                }
+                else if (Time.time>=expires) _pending.Remove(go);
+                else _queue.Enqueue(go);
             }
-
-            foreach (var go in _done) _pending.Remove(go);
         }
 
         private static void Apply(GameObject plotGo, Bounds b)
@@ -97,7 +60,6 @@ namespace SlimeCorralSpawn.Placement
 
                 // Y por si ademas hay matojos sueltos que sí son objetos (arbustos, flores).
                 GrassHider.HideUnder(plotGo, b);
-                try { SceneBuilder.SceneBuilderManager.RemovePlacedVegetationInBox(b); } catch { }  // vegetación del jugador
             }
             catch (Exception ex) { ModEntry.LogErrorOnce("PlotVegetationClear.Apply", ex); }
         }
@@ -106,7 +68,7 @@ namespace SlimeCorralSpawn.Placement
         internal static void Reset()
         {
             _pending.Clear();
-            _done.Clear();
+            _queue.Clear();
             _diag = 6;
         }
 

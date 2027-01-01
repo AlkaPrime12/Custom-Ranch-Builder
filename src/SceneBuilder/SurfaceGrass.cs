@@ -20,7 +20,7 @@ namespace SlimeCorralSpawn.SceneBuilder
         private static readonly Stack<Tile> Pool = new();
         private static Tile _building;
         private static readonly Stack<Batch> FreeBatches = new();
-        private static readonly List<(Vector3 Min,Vector3 Max)> TileExclusions = new();
+        private static readonly List<(Vector3 Min,Vector3 Max)>[] exclusionsByRow = new List<(Vector3,Vector3)>[Width];
         private static float _refreshAt, _lastHeight;
         private const float Step = 1.16f;
         private static readonly Dictionary<int, Layer> Surfaces = new();
@@ -35,8 +35,8 @@ namespace SlimeCorralSpawn.SceneBuilder
             static int Cell(float v)=>(int)Math.Floor(Math.Clamp(v,-1e6f,1e6f)/(Width*Step));
             return new Patch(min,max,Cell(min.x-pad),Cell(min.z-pad),Cell(max.x+pad),Cell(max.z+pad));
         }
-        private static void IndexPatch(PlacedSceneModel piece,Patch patch,bool add,
-            Dictionary<(int,int),HashSet<PlacedSceneModel>> cells,HashSet<PlacedSceneModel> large){
+        private static void IndexPatch<T>(T piece,Patch patch,bool add,
+            Dictionary<(int,int),HashSet<T>> cells,HashSet<T> large){
             if((long)patch.EndX-patch.X>8 || (long)patch.EndZ-patch.Z>8){
                 if(add)large.Add(piece);else large.Remove(piece);
                 return;
@@ -53,7 +53,10 @@ namespace SlimeCorralSpawn.SceneBuilder
         private static readonly Dictionary<(int,int),HashSet<PlacedSceneModel>> FloorCells=new();
         private static readonly HashSet<PlacedSceneModel> LargeFloors=new();
         private static readonly HashSet<PlacedSceneModel> UnknownBounds = new();
-        private static bool _structureFloors;
+        private static readonly Dictionary<int,Patch> Structures = new();
+        private static readonly Dictionary<(int,int),HashSet<int>> StructureCells = new();
+        private static readonly HashSet<int> LargeStructures = new();
+        private static readonly uint[] rows = new uint[Width];
         private static readonly List<Bounds> Exclusions = new();
         private static readonly string[] Textures = { "_TopOverlay", "_TopTexture", "_TopDetailTexture", "_DetailMaskTexture" };
         private static readonly string[] Ramps = { "_TopRampLowerColor", "_TopRampUpperColor", "_TopRampUpperLower" };
@@ -163,6 +166,7 @@ namespace SlimeCorralSpawn.SceneBuilder
         internal static void Track(PlacedSceneModel piece, bool attached)
         {
             if (piece.Key == null) return;
+            Placement.GrassHider.Track(piece,attached);
             if(UnknownBounds.Remove(piece))FloorAdded();
             if(Floors.Remove(piece,out var floor)){
                 IndexPatch(piece,floor,false,FloorCells,LargeFloors);
@@ -215,13 +219,54 @@ namespace SlimeCorralSpawn.SceneBuilder
             _hasFloors = _dirty = true;
             _refreshAfter = Time.realtimeSinceStartup + .4f;
         }
-        internal static void StructureAdded() { _structureFloors = true; FloorAdded(); }
+        internal static void AddStructure(int id,GameObject root)
+        {
+            Bounds? bounds=null;
+            foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (!renderer) continue;
+                if (bounds is {} combined) { combined.Encapsulate(renderer.bounds); bounds=combined; }
+                else bounds=renderer.bounds;
+            }
+            if (bounds is not {} b) return;
+            var patch=Coverage(b.min,b.max,1f);
+            Structures[id]=patch;
+            IndexPatch(id,patch,true,StructureCells,LargeStructures);
+            _hasFloors=true;
+            Invalidate(patch);
+        }
+
+        internal static void RemoveStructure(int id)
+        {
+            if (!Structures.Remove(id,out var patch)) return;
+            IndexPatch(id,patch,false,StructureCells,LargeStructures);
+            Invalidate(patch);
+        }
+
+        internal static void ClearStructures()
+        {
+            if (Structures.Count==0) return;
+            Structures.Clear(); StructureCells.Clear(); LargeStructures.Clear();
+            FloorAdded();
+        }
 
         private static bool MayCover(int x, int z, float height)
         {
-            if (_structureFloors || UnknownBounds.Count != 0) return true;
+            if (UnknownBounds.Count != 0) return true;
+            if (StructureCells.TryGetValue((x,z),out var structures))
+                foreach (int id in structures)
+                {
+                    var b=Structures[id];
+                    if(b.Max.y>=height-70f && b.Min.y<=height+25f)return true;
+                }
             const float side = Width * Step;
             float left = x * side - 1f, back = z * side - 1f;
+            foreach (int id in LargeStructures)
+            {
+                var b=Structures[id];
+                if (b.Max.x>=left && b.Min.x<=left+side+2f && b.Max.z>=back && b.Min.z<=back+side+2f &&
+                    b.Max.y>=height-70f && b.Min.y<=height+25f) return true;
+            }
             if(FloorCells.TryGetValue((x,z),out var near))
                 foreach(var piece in near){
                     var b=Floors[piece];
@@ -397,11 +442,9 @@ namespace SlimeCorralSpawn.SceneBuilder
                         layer = Gradient(null);
                     break;
                 }
-                if (go.name.StartsWith("SCS_Structure_", StringComparison.Ordinal))
+                if (Structures.ContainsKey(go.GetInstanceID()))
                 {
-                    if (UI.StructureManager.HasGrassSurface(go)) {
-                        layer=SurfaceMaterial(collider.GetComponent<MeshRenderer>())??Gradient(null);
-                    }
+                    layer=SurfaceMaterial(collider.GetComponent<MeshRenderer>())??Gradient(null);
                     break;
                 }
             }
@@ -426,8 +469,10 @@ namespace SlimeCorralSpawn.SceneBuilder
             Exclusions.Clear();
             foreach (var plot in Plots.PlotData.AllPlots())
             {
-                if (plot == null || plot.LinkedObject == null) continue;
+                if (plot == null) continue;
                 float plotSide = Mathf.Max(1f, Mathf.Max(plot.Scale.x, plot.Scale.z)) + .8f;
+                float reach=Radius+Width*Step+plotSide*.5f;
+                if (Math.Abs(plot.Position.x-eye.x)>reach || Math.Abs(plot.Position.z-eye.z)>reach || !plot.LinkedObject)continue;
                 Exclusions.Add(new Bounds(plot.Position, new Vector3(plotSide, 5f, plotSide)));
             }
             bool refresh = _dirty || Math.Abs(eye.y - _lastHeight) > 7f;
@@ -503,23 +548,67 @@ namespace SlimeCorralSpawn.SceneBuilder
             if (oldest != null) Pending.Enqueue(oldest);
         }
 
+        // Each bit represents one possible sample. Include jitter and a small seam margin.
+        internal static uint SampleMask(float min,float max)
+        {
+            if (!(min<=max) || max<-.2f || min>(Width-1)*Step+.2f) return 0;
+            int first=(int)MathF.Ceiling(Math.Max(0,min-.2f)/Step);
+            int last=Math.Min(Width-1,(int)MathF.Floor(Math.Min(Width*Step,max+.2f)/Step));
+            return first>last ? 0 : ((1u<<(last-first+1))-1u)<<first;
+        }
+
+        private static void Cover(Patch patch,float x,float z)
+        {
+            if(patch.Max.y<_center.y-70f || patch.Min.y>_center.y+25f)return;
+            uint mask=SampleMask(patch.Min.x-x,patch.Max.x-x);
+            if(mask==0)return;
+            uint lines=SampleMask(patch.Min.z-z,patch.Max.z-z);
+            while (lines!=0)
+            {
+                rows[System.Numerics.BitOperations.TrailingZeroCount(lines)] |= mask;
+                lines &= lines-1;
+            }
+        }
+
         private static void PrepareTile()
         {
-            TileExclusions.Clear();
+            foreach (var row in exclusionsByRow) row?.Clear();
             float side = Width * Step;
             float x = _building.X * side, z = _building.Z * side;
+            if(UnknownBounds.Count!=0) Array.Fill(rows,0xffffu);
+            else
+            {
+                Array.Clear(rows);
+                var key=(_building.X,_building.Z);
+                if(FloorCells.TryGetValue(key,out var floors))
+                    foreach(var piece in floors) Cover(Floors[piece],x,z);
+                foreach(var piece in LargeFloors) Cover(Floors[piece],x,z);
+                if(StructureCells.TryGetValue(key,out var structures))
+                    foreach(int id in structures) Cover(Structures[id],x,z);
+                foreach(int id in LargeStructures) Cover(Structures[id],x,z);
+            }
+            void ExcludeBox(Vector3 min,Vector3 max)
+            {
+                uint lines=SampleMask(min.z-z,max.z-z);
+                while(lines!=0)
+                {
+                    int row=System.Numerics.BitOperations.TrailingZeroCount(lines);
+                    if(rows[row]!=0)(exclusionsByRow[row]??=new()).Add((min,max));
+                    lines &= lines-1;
+                }
+            }
             foreach (var box in Exclusions)
             {
                 var min = box.min;
                 var max = box.max;
                 if (max.x >= x - .1f && min.x <= x + side && max.z >= z - .1f && min.z <= z + side)
-                    TileExclusions.Add((min,max));
+                    ExcludeBox(min,max);
             }
             void Exclude(HashSet<PlacedSceneModel> set){
                 foreach(var piece in set){
                     var patch=Tufts[piece];
                     if(patch.Max.x>=x-.5f && patch.Min.x<=x+side+.5f && patch.Max.z>=z-.5f && patch.Min.z<=z+side+.5f)
-                        TileExclusions.Add((patch.Min,patch.Max));
+                        ExcludeBox(patch.Min,patch.Max);
                 }
             }
             if(TuftCells.TryGetValue((_building.X,_building.Z),out var nearby))Exclude(nearby);
@@ -537,6 +626,10 @@ namespace SlimeCorralSpawn.SceneBuilder
             static GameObject root;
             static float next,lookup;
             static int cursor;
+            internal static void Hide(){
+                if(root!=null && root.activeSelf)root.SetActive(false);
+                nearby.Clear();cursor=0;
+            }
             internal static void Reset(){
                 CustomSlimes.RainEffects.Reset();
                 if(root!=null)UnityEngine.Object.Destroy(root);
@@ -598,6 +691,7 @@ namespace SlimeCorralSpawn.SceneBuilder
                         if(i<pool.Count&&pool[i]!=null)pool[i].gameObject.SetActive(false);
                         continue;
                     }
+                    while(pool.Count<i)pool.Add(null);
                     bool create=i>=pool.Count||pool[i]==null;
                     var d=create?UnityEngine.Object.Instantiate(source,pos,m.rotation*Quaternion.Euler(90,0,0),root.transform):pool[i];
                     if(i==pool.Count)pool.Add(d);else pool[i]=d;
@@ -629,9 +723,10 @@ namespace SlimeCorralSpawn.SceneBuilder
             var layer = Floor(hit.collider);
             if (layer == null) return;
             var contact=hit.point;
-            foreach(var box in TileExclusions)
-                if(contact.x>=box.Min.x && contact.x<=box.Max.x && contact.z>=box.Min.z && contact.z<=box.Max.z &&
-                   contact.y>=box.Min.y && contact.y<=box.Max.y)return;
+            if(exclusionsByRow[cell/Width] is {} exclusions)
+                foreach(var box in exclusions)
+                    if(contact.x>=box.Min.x && contact.x<=box.Max.x && contact.z>=box.Min.z && contact.z<=box.Max.z &&
+                       contact.y>=box.Min.y && contact.y<=box.Max.y)return;
             var rotation = Quaternion.FromToRotation(Vector3.up, hit.normal) *
                            Quaternion.AngleAxis((seed >> 16) % 360, Vector3.up);
             if (hit.normal.y>.975f && seed%11==0 && _building.PendingWet.Count<24)
@@ -648,23 +743,32 @@ namespace SlimeCorralSpawn.SceneBuilder
             float now = Time.realtimeSinceStartup;
             var eye = camera.transform.position;
             if (SceneBuilderManager.PrioritizingFloors) return;
-            if (!Prepare(now)) return;
             bool busy=NativeSceneLoader.HeavyFrame && Time.frameCount%4!=0;
-            bool light = SceneBuilderManager.PrioritizingFloors || Time.unscaledDeltaTime > .024f;
+            bool light = Time.unscaledDeltaTime > .024f;
             float movement = (eye - _center).sqrMagnitude;
             bool refreshDue = ((_dirty && now >= _refreshAfter) || (localChanges && now >= localDue)) && (!light || Pending.Count == 0);
             if (!busy && _building == null && (refreshDue || movement > 8f * 8f || (now >= _nextScan && Pending.Count == 0)))
                 Begin(eye);
             if (!busy && _building == null && Pending.Count == 0 && now >= _refreshAt) RefreshOne(now);
+            if (Tiles.Count==0) { RainDressing.Hide(); return; }
+            if (busy || !Prepare(now)) return;
             long deadline = System.Diagnostics.Stopwatch.GetTimestamp() + System.Diagnostics.Stopwatch.Frequency / (light ? 7000 : 3500);
-            for (int n = 0; !busy && n < 160 && System.Diagnostics.Stopwatch.GetTimestamp() < deadline; n++)
+            for (int n = 0; n < 160 && System.Diagnostics.Stopwatch.GetTimestamp() < deadline; n++)
             {
                 if (_building == null)
                 {
                     if (!Pending.TryDequeue(out _building)) break;
                     PrepareTile();
                 }
-                Sample(_cursor++);
+                // Skip empty rows and holes without issuing physics queries.
+                int row=_cursor/Width;
+                uint bits=rows[row] & (uint.MaxValue<<(_cursor%Width));
+                if (bits==0) _cursor=(row+1)*Width;
+                else
+                {
+                    _cursor=row*Width+System.Numerics.BitOperations.TrailingZeroCount(bits);
+                    Sample(_cursor++);
+                }
                 if (_cursor < Width * Width) continue;
                 _building.Commit();
                 _building = null;
@@ -701,12 +805,12 @@ namespace SlimeCorralSpawn.SceneBuilder
             _grass = null;
             _cursor = 0;
             _nextScan = _nextLookup = _refreshAt = _refreshAfter = _lastHeight = 0;
-            FreeBatches.Clear(); TileExclusions.Clear();
+            FreeBatches.Clear(); Array.Clear(exclusionsByRow);
             _hasFloors = _dirty = localChanges = false;
             Tufts.Clear();TuftCells.Clear();LargeTufts.Clear();
             Floors.Clear();FloorCells.Clear();LargeFloors.Clear();
             UnknownBounds.Clear();
-            _structureFloors = false;
+            Structures.Clear();StructureCells.Clear();LargeStructures.Clear();
             Surfaces.Clear();
             Exclusions.Clear();
         }

@@ -4,31 +4,7 @@ using UnityEngine;
 
 namespace SlimeCorralSpawn.Placement
 {
-    /// <summary>
-    /// Esconde el pasto y los matorrales que quedan debajo de una parcela.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// ★ POR QUÉ ESTE CAMINO Y NO EL SDF ★
-    /// </para>
-    /// <para>
-    /// Tres intentos se fueron detrás del <c>DynamicSDF</c>, con la idea de que el pasto se aplasta solo
-    /// si uno mete esferas en el campo que lee su shader. El registro del juego lo desmintió de la forma
-    /// más simple posible: <b>no hay ni un solo DynamicSDF en la escena</b>. El sistema existe en el
-    /// código, pero el pasto del rancho no pasa por ahí.
-    /// </para>
-    /// <para>
-    /// Así que se hace lo que sí se controla: los matojos son objetos con su propio <c>Renderer</c>, y un
-    /// renderer se puede apagar. Se apagan los que caen dentro de la huella de la parcela y se recuerda
-    /// cuáles fueron, para volver a encenderlos si la parcela se borra. No se destruye nada: destruir
-    /// objetos del mundo sería irreversible y rompería el guardado del juego.
-    /// </para>
-    /// <para>
-    /// <b>Esto NO es lo que hunde el pasto del rancho.</b> De eso se encarga <see cref="GrassFlatten"/>:
-    /// el pasto es una capa del shader del suelo, no objetos. Acá solo caen los arbustos sueltos que
-    /// quedan dentro de la huella, y que no haya ninguno es lo normal.
-    /// </para>
-    /// </remarks>
+    // Only hide vegetation owned by the builder. Plot restoration never edits saved scenery.
     internal static class GrassHider
     {
         /// <summary>Palabras que delatan a un objeto de vegetación.</summary>
@@ -52,165 +28,81 @@ namespace SlimeCorralSpawn.Placement
 
 
 
-        private static readonly List<Renderer> Candidatos = new List<Renderer>();
-        private static bool _construida;
+        private static readonly Dictionary<GameObject,(Vector3 Min,Vector3 Max)> plots = new();
+        private static readonly Dictionary<SceneBuilder.PlacedSceneModel,List<Renderer>> hidden = new();
 
-        /// <summary>Lo que se apagó, por parcela, para poder devolverlo.</summary>
-        private static readonly Dictionary<GameObject, List<Renderer>> Apagados =
-            new Dictionary<GameObject, List<Renderer>>();
+        internal static bool Overlap(float min,float max,float lo,float hi) => min<=hi && max>=lo;
 
-        private static int _diag = 4;
+        internal static bool Touches(Vector3 min,Vector3 max,Vector3 lo,Vector3 hi) =>
+            Overlap(min.x,max.x,lo.x,hi.x) && Overlap(min.z,max.z,lo.z,hi.z) && Overlap(min.y,max.y,lo.y,hi.y);
 
-        /// <summary>
-        /// Apaga la vegetación que cae dentro de la huella de la parcela.
-        /// </summary>
-        /// <param name="plotGo">La parcela, para poder deshacerlo si se borra.</param>
-        /// <param name="huella">Su caja en el mundo.</param>
-        /// <returns>Cuántos objetos se escondieron.</returns>
-        internal static int HideUnder(GameObject plotGo, Bounds huella)
+        static bool Covered(Vector3 min,Vector3 max)
         {
-            if (plotGo == null) return 0;
-
-            // Un poco más ancha que la parcela y bastante más alta: el pasto que asoma justo en el borde
-            // se ve peor que el que está en el medio, y algunos matojos nacen por encima del suelo.
-            var caja = new Bounds(huella.center, huella.size);
-            caja.Expand(new Vector3(1.2f, 6f, 1.2f));
-
-            EnsureCandidatos();
-
-            List<Renderer> lista;
-
-            if (!Apagados.TryGetValue(plotGo, out lista))
-            {
-                lista = new List<Renderer>();
-                Apagados[plotGo] = lista;
-            }
-
-            int n = 0;
-
-            for (int i = 0; i < Candidatos.Count; i++)
-            {
-                var r = Candidatos[i];
-                if (r == null) continue;
-
-                try
-                {
-                    if (!r.enabled) continue;
-
-                    var b = r.bounds;
-                    if (!caja.Contains(b.center)) continue;
-
-                    // La parcela y sus hijos NO: apagarlos borraría la parcela misma.
-                    var t = r.transform;
-                    if (t == plotGo.transform || t.IsChildOf(plotGo.transform)) continue;
-
-                    r.enabled = false;
-                    lista.Add(r);
-                    n++;
-                }
-                catch { }
-            }
-
-            if (n > 0)
-            {
-                ModEntry.LogInfo($"[Pasto] {n} objeto(s) de vegetacion escondidos bajo '{plotGo.name}'.");
-            }
-            else if (_diag > 0)
-            {
-                // Ya se sabe por que: el pasto del rancho no es un objeto, es una capa del shader del
-                // suelo — de eso se encarga GrassFlatten. Aca solo caen arbustos sueltos, y que no haya
-                // ninguno bajo una parcela es lo normal, no un fallo.
-                _diag--;
-                ModEntry.LogInfo("[Pasto] no hay arbustos sueltos bajo esta parcela (el pasto lo hunde el emisor).");
-            }
-
-            return n;
+            foreach (var plot in plots.Values)
+                if (Touches(min,max,plot.Min,plot.Max)) return true;
+            return false;
         }
 
-        /// <summary>Vuelve a encender lo que se escondió por una parcela.</summary>
-        /// <remarks>
-        /// Se llama al borrar la parcela. Si esto faltara, borrar y volver a poner iría dejando calvas
-        /// permanentes en el rancho — un daño invisible hasta que ya es tarde.
-        /// </remarks>
-        internal static void RestoreFor(GameObject plotGo)
+        static void Restore(List<Renderer> list)
         {
-            if (plotGo == null) return;
-            if (!Apagados.TryGetValue(plotGo, out var lista)) return;
-
-            int n = 0;
-
-            for (int i = 0; i < lista.Count; i++)
-            {
-                var r = lista[i];
-                if (r == null) continue;
-
-                try { r.enabled = true; n++; }
-                catch { }
-            }
-
-            Apagados.Remove(plotGo);
-
-            if (n > 0) ModEntry.LogInfo($"[Pasto] {n} objeto(s) devueltos al borrar '{plotGo.name}'.");
+            foreach(var r in list)
+                try { if(r) r.enabled=true; } catch { }
         }
 
-        /// <summary>Arma la lista de candidatos. UNA vez por partida.</summary>
-        /// <remarks>
-        /// ★ POR QUE YA NO SE REHACE CADA 20 SEGUNDOS ★
-        ///
-        /// Esto recorre TODOS los renderers de la escena — decenas de miles — y con el rancho cargado el
-        /// registro reporta 3.400 objetos de vegetacion solo entre los que pasan el filtro. Repetirlo cada
-        /// veinte segundos era un tiron periodico a cambio de casi nada: los matojos del rancho no
-        /// aparecen ni desaparecen durante la partida.
-        ///
-        /// Lo peor que puede pasar con la lista vieja es que un arbusto nacido despues no se esconda. Eso
-        /// no se nota; un tiron cada veinte segundos, si.
-        /// </remarks>
-        private static void EnsureCandidatos()
+        internal static void Track(SceneBuilder.PlacedSceneModel piece,bool attached)
         {
-            if (_construida) return;
-            _construida = true;
+            if (hidden.Remove(piece,out var prior)) Restore(prior);
+            if (!attached || plots.Count==0 || piece.WalkableTerrain==true ||
+                !SceneBuilder.PlacedSceneRenderBudget.TryBounds(piece.LiveInstanceId,out var b) ||
+                !Covered(b.min,b.max)) return;
+            Hide(piece);
+        }
 
-            Candidatos.Clear();
-
+        static void Hide(SceneBuilder.PlacedSceneModel piece)
+        {
             try
             {
-                // FindObjectsOfTypeAll y no FindObjectsOfType: en Unity 6 el segundo se salta lo que está
-                // desactivado, y buena parte de la vegetación lo está mientras la región duerme.
-                var todos = Resources.FindObjectsOfTypeAll<Renderer>();
-                if (todos == null) return;
-
-                for (int i = 0; i < todos.Length; i++)
+                if (!piece.LinkedObject) return;
+                foreach (var r in piece.LinkedObject.GetComponentsInChildren<Renderer>(true))
                 {
-                    var r = todos[i];
-                    if (r == null) continue;
-
-                    try
-                    {
-                        var go = r.gameObject;
-
-                        // Los que viven en un prefab y no en la escena no están en el mundo: apagarlos no
-                        // cambiaría nada visible y sí ensuciaría el asset.
-                        if (go == null || !go.scene.IsValid() || string.IsNullOrEmpty(go.scene.name)) continue;
-
-                        // Only vegetation attached to a placed builder model may be hidden.
-                        // A vanilla mesh can share a foliage material with a post or stone fence.
-                        bool ours=false;
-                        for(var t=go.transform;t!=null;t=t.parent)
-                            if(SceneBuilder.PlacedSceneRenderBudget.FindByRoot(t.gameObject)!=null){ours=true;break;}
-                        if(!ours)continue;
-                        var b = r.bounds;
-                        if (b.size.x > MaxTamano || b.size.y > MaxTamano || b.size.z > MaxTamano) continue;
-
-                        if (!PareceVegetacion(r, go)) continue;
-
-                        Candidatos.Add(r);
-                    }
-                    catch { }
+                    if (!r || !r.enabled) continue;
+                    var b=r.bounds;
+                    var size=b.size;
+                    if(size.x>MaxTamano || size.y>MaxTamano || size.z>MaxTamano ||
+                        !Covered(b.center,b.center) || !PareceVegetacion(r,r.gameObject)) continue;
+                    if(!hidden.TryGetValue(piece,out var list)) hidden[piece]=list=new();
+                    r.enabled=false;
+                    list.Add(r);
                 }
             }
-            catch (Exception ex) { ModEntry.LogErrorOnce("GrassHider.EnsureCandidatos", ex); }
+            catch(Exception ex) { ModEntry.LogErrorOnce("GrassHider.Hide",ex); }
+        }
 
-            ModEntry.LogInfo($"[Pasto] {Candidatos.Count} objeto(s) de vegetacion en la escena.");
+        internal static void HideUnder(GameObject plotGo, Bounds bounds)
+        {
+            if(!plotGo)return;
+            if(plots.ContainsKey(plotGo)) RestoreFor(plotGo);
+            bounds.Expand(new Vector3(1.2f,6f,1.2f));
+            var min=bounds.min;
+            var max=bounds.max;
+            plots[plotGo]=(min,max);
+            // Use resident bounds before crossing into Unity. Late arrivals use Track.
+            for(int i=0;i<SceneBuilder.PlacedSceneRenderBudget.ResidentCount;i++)
+            {
+                var piece=SceneBuilder.PlacedSceneRenderBudget.ResidentAt(i);
+                if(piece.WalkableTerrain==true ||
+                    !SceneBuilder.PlacedSceneRenderBudget.OverlapsPlot(i,min,max) ||
+                    SceneBuilder.PlacedCellStreamer.IsParked(piece))continue;
+                Hide(piece);
+            }
+        }
+
+        internal static void RestoreFor(GameObject plotGo)
+        {
+            if(!plotGo || !plots.Remove(plotGo) || hidden.Count==0)return;
+            // Two plots may cover the same plant. Only expose it after the last one moves.
+            foreach(var piece in new List<SceneBuilder.PlacedSceneModel>(hidden.Keys))
+                Track(piece,true);
         }
 
         private static bool PareceVegetacion(Renderer r, GameObject go)
@@ -249,10 +141,9 @@ namespace SlimeCorralSpawn.Placement
         /// <summary>Suelta todo al cambiar de partida.</summary>
         internal static void Reset()
         {
-            Candidatos.Clear();
-            Apagados.Clear();
-            _construida = false;
-            _diag = 4;
+            foreach(var list in hidden.Values)Restore(list);
+            hidden.Clear();
+            plots.Clear();
         }
     }
 }

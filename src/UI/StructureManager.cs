@@ -214,6 +214,8 @@ namespace SlimeCorralSpawn.UI
             public int Mat = -1;     // material pintado (-1 = original del def)
             public float[] Tint;     // color pintado (null = sin tinte)
             public GameObject LinkedObject;
+            public int RootId;
+            public bool Floor;
         }
 
         // Definición interna del suelo a medida (Free Build).
@@ -451,6 +453,36 @@ namespace SlimeCorralSpawn.UI
 
         private static readonly Dictionary<string, PlacedStructureData> _placed = new Dictionary<string, PlacedStructureData>();
         public static int PlacedCount => _placed.Count;
+        static readonly Dictionary<int,PlacedStructureData> byRoot = new();
+        internal static readonly Dictionary<int,(GameObject Root,Transform Door,Transform Bed,bool House)> Interactions = new();
+
+        static PlacedStructureData FromRoot(GameObject root) =>
+            root && byRoot.TryGetValue(root.GetInstanceID(),out var data) && data.LinkedObject==root ? data : null;
+
+        static void Unlink(PlacedStructureData data)
+        {
+            if (data.RootId==0 || !byRoot.TryGetValue(data.RootId,out var current) || current!=data) return;
+            byRoot.Remove(data.RootId);
+            Interactions.Remove(data.RootId);
+            if(data.Floor) SceneBuilder.SurfaceGrass.RemoveStructure(data.RootId);
+            data.RootId=0;
+        }
+
+        static void TrackFloor(PlacedStructureData data)
+        {
+            if (!data.Floor || !data.LinkedObject) return;
+            try
+            {
+                SceneBuilder.SurfaceGrass.RemoveStructure(data.RootId);
+                if (HasGrassSurface(data)) SceneBuilder.SurfaceGrass.AddStructure(data.RootId,data.LinkedObject);
+            }
+            catch(Exception ex) { ModEntry.LogErrorOnce("StructureManager.TrackFloor",ex); }
+        }
+
+        internal static void RefreshFloor(GameObject root)
+        {
+            if (FromRoot(root) is {} data) TrackFloor(data);
+        }
 
         public static int GetCost(StructureDefinition def)
         {
@@ -861,9 +893,7 @@ namespace SlimeCorralSpawn.UI
         public static bool RemoveByGameObject(GameObject root)
         {
             if (root == null) return false;
-            string uid = null;
-            foreach (var kv in _placed)
-                if (kv.Value.LinkedObject == root) { uid = kv.Key; break; }
+            string uid = FromRoot(root)?.UniqueId;
             if (uid == null) return false;
             Placement.BuildHistory.Removed(GetSnapshot(uid));
             DeleteStructure(uid);
@@ -879,6 +909,7 @@ namespace SlimeCorralSpawn.UI
             if (_placed.TryGetValue(uniqueId, out var data))
             {
                 if (data.LinkedObject != null) UnityEngine.Object.Destroy(data.LinkedObject);
+                Unlink(data);
                 _placed.Remove(uniqueId);
             }
             if (persist) ModDataManager.RemoveStructure(uniqueId);
@@ -1023,7 +1054,7 @@ namespace SlimeCorralSpawn.UI
                 for(int i=0;i<slots.Length;i++)slots[i]=m;
                 renderer.sharedMaterials=slots;
             }
-            if(HasGrassSurface(p.LinkedObject))SceneBuilder.SurfaceGrass.StructureAdded();
+            TrackFloor(p);
             if(p.Tint?.Length>=3)RecolorRenderers(p.LinkedObject,new Color(p.Tint[0],p.Tint[1],p.Tint[2],p.Tint.Length>3?p.Tint[3]:1));
         }
         public static void UpdateRetry()
@@ -1097,7 +1128,11 @@ namespace SlimeCorralSpawn.UI
         public static void ResetLinksForSceneChange()
         {
             foreach (var kv in _placed)
+            {
+                Unlink(kv.Value);
                 kv.Value.LinkedObject = null;
+            }
+            surfaces.Clear();
             RefreshRestore();
             _restoreWaitStart = -1f;
         }
@@ -1110,6 +1145,10 @@ namespace SlimeCorralSpawn.UI
                 try { if (kv.Value != null && kv.Value.LinkedObject != null) UnityEngine.Object.Destroy(kv.Value.LinkedObject); }
                 catch { }
             }
+            byRoot.Clear();
+            Interactions.Clear();
+            surfaces.Clear();
+            SceneBuilder.SurfaceGrass.ClearStructures();
             _placed.Clear();
             RefreshRestore();
             _restoreWaitStart = -1f;
@@ -1171,9 +1210,16 @@ namespace SlimeCorralSpawn.UI
                     Tint = tint,Surface=surface,
                     LinkedObject = root
                 };
+                if (_placed.TryGetValue(uid,out var old)) Unlink(old);
                 _placed[uid] = data;
+                data.RootId=root.GetInstanceID();
+                data.Floor=def.Category==StructureCategory.Floor;
+                byRoot[data.RootId]=data;
+                bool house=def.Id.StartsWith("house_",StringComparison.Ordinal);
+                if (house || def.Kind==StructureKind.Bed)
+                    Interactions[data.RootId]=(root,house?root.transform.Find("SCS_Door"):null,root.transform.Find("SCS_Bed"),house);
                 if(surface!=null)surfaces.Enqueue((data,0,0));
-                if (def.Category == StructureCategory.Floor) SceneBuilder.SurfaceGrass.StructureAdded();
+                TrackFloor(data);
 
                 if (save) Persist(data);
 
@@ -1203,20 +1249,15 @@ namespace SlimeCorralSpawn.UI
             Tint = data.Tint
         };
 
-        internal static bool HasGrassSurface(GameObject root)
+        private static bool HasGrassSurface(PlacedStructureData data)
         {
-            foreach (var data in _placed.Values)
-                if (data.LinkedObject == root && GetById(data.DefinitionId)?.Category == StructureCategory.Floor)
-                {
-                    if(data.Surface!=null){
-                        var address=SceneBuilder.GameSurfaces.Parse(data.Surface);
-                        if(data.Surface=="CRB.mat/Grass")return true;
-                        if(address!=null)return SceneBuilder.SurfaceGrass.GrassName(address.Material)||
-                            SceneBuilder.SurfaceGrass.GrassName(address.Key);
-                    }
-                    return data.Mat < 0 ? data.DefinitionId is "f_grass" or "f_dirt" : data.Mat == (int)Themes.MatKind.Grass;
-                }
-            return false;
+            if(data.Surface!=null){
+                if(data.Surface=="CRB.mat/Grass")return true;
+                var address=SceneBuilder.GameSurfaces.Parse(data.Surface);
+                if(address!=null)return SceneBuilder.SurfaceGrass.GrassName(address.Material)||
+                    SceneBuilder.SurfaceGrass.GrassName(address.Key);
+            }
+            return data.Mat < 0 ? data.DefinitionId is "f_grass" or "f_dirt" : data.Mat == (int)Themes.MatKind.Grass;
         }
 
         internal static SceneBuilder.SceneBuilderManager.PlacedRef FindPlacedByTransform(Transform hit)
@@ -1224,8 +1265,7 @@ namespace SlimeCorralSpawn.UI
             for (var t = hit; t != null; t = t.parent)
             {
                 if (!(t.name?.StartsWith("SCS_Structure_", StringComparison.Ordinal) ?? false)) continue;
-                foreach (var data in _placed.Values)
-                    if (data.LinkedObject == t.gameObject)
+                if (FromRoot(t.gameObject) is {} data)
                         return new SceneBuilder.SceneBuilderManager.PlacedRef
                         {
                             Valid = true, UniqueId = data.UniqueId, Key = data.DefinitionId,
@@ -1254,6 +1294,7 @@ namespace SlimeCorralSpawn.UI
             {
                 var t = data.LinkedObject.transform;
                 t.position = position; t.rotation = rotation; t.localScale = scale;
+                TrackFloor(data);
             }
             Persist(data, defer: true);
             return true;
@@ -1324,14 +1365,14 @@ namespace SlimeCorralSpawn.UI
         public static void SetStructurePaint(GameObject root, int mat, float[] tint, bool isMaterial,string surface=null)
         {
             if (root == null) return;
-            PlacedStructureData data = null;
-            foreach (var kv in _placed) { if (kv.Value.LinkedObject == root) { data = kv.Value; break; } }
+            var data = FromRoot(root);
             if (data == null) return;
             if (isMaterial) {data.Surface=surface;if(surface!=null)surfaces.Enqueue((data,0,0)); data.Mat = mat; data.Tint = null; }   // un material nuevo borra el color anterior
             else { data.Tint = tint; }
             try
             {
-                Persist(data);
+                if (isMaterial) TrackFloor(data);
+                Persist(data, defer: true);
             }
             catch (Exception ex) { ModEntry.LogErrorOnce("SetStructurePaint", ex); }
         }

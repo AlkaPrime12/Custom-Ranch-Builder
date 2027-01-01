@@ -504,7 +504,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                     island.AddComponent<MeshCollider>().sharedMesh=mesh;
                     floor.enabled=false;
                     starterRoot=root;
-                    SurfaceGrass.StructureAdded();
+                    StructureManager.RefreshFloor(root);
                 }catch{Object.Destroy(island);throw;}
                 return;
             }

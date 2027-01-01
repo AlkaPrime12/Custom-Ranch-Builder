@@ -688,6 +688,9 @@ namespace SlimeCorralSpawn
                     Placement.PolygonTool.DestroyAndClearAll();       // vacía polígonos
                     Placement.StructureLightHelper.Reset();
                     Placement.GardenDriver.Reset();
+                    Placement.PlotVegetationClear.Reset();
+                    Placement.GrassHider.Reset();
+                    Placement.GrassFlatten.Reset();
                     Spawners.SpawnerManager.Reset();
                     Spawners.SpawnerPlaceTool.Cancel();
                     Placement.UndoStack.Clear();

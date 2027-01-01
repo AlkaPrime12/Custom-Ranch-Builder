@@ -115,6 +115,28 @@ var grade=Activator.CreateInstance(Get("ToneShift"),120,-13,17);
             paintIds.Add(id);
         }
         Call("SceneSelection","SetGroup",paintIds,false);
+        var structures=(System.Collections.IList)Get("ModSaveData").GetProperty("Structures",flags).GetValue(fixture);
+        var pieceType=Get("StructureSaveEntry");
+        var saveStructure=manager.GetMethod("SaveStructure",flags);
+        var surface=pieceType.GetProperty("Surface");
+        var pieceId=pieceType.GetProperty("UniqueId");
+        for (int i=0;i<5000;i++) {
+            var savedFloor=Activator.CreateInstance(pieceType);
+            pieceId.SetValue(savedFloor,"floor"+i);
+            surface.SetValue(savedFloor,"CRB.mat/Grass");
+            saveStructure.Invoke(null,new[]{savedFloor,(object)true});
+        }
+        Check(structures.Count==5000 && (string)surface.GetValue(structures[17])=="CRB.mat/Grass");
+        (structures[17],structures[32])=(structures[32],structures[17]);
+        var changedFloor=Activator.CreateInstance(pieceType);
+        pieceId.SetValue(changedFloor,"floor17");
+        surface.SetValue(changedFloor,"CRB.mat/Stone");
+        saveStructure.Invoke(null,new[]{changedFloor,(object)true});
+        Check(structures.Count==5000 && (string)surface.GetValue(structures[32])=="CRB.mat/Stone");
+        Check((string)surface.GetValue(structures[17])=="CRB.mat/Grass");
+        var reloadedFloor=JsonSerializer.Deserialize(JsonSerializer.Serialize(structures[32],pieceType),pieceType);
+        Check((string)surface.GetValue(reloadedFloor)=="CRB.mat/Stone");
+        Console.WriteLine("5000 structures, reordering and grass surface persistence PASS");
         var targets=(string[])Call("SceneSelection","PaintTargets");
         Check(targets.Length==5000 && targets[0]=="rock0" && targets[^1]=="rock4999");
         foreach(string id in targets)Call("SceneFinish","PaintPlaced",scene[id],-1,false,null,13579);
@@ -218,6 +240,18 @@ var grade=Activator.CreateInstance(Get("ToneShift"),120,-13,17);
     Check(!Flight(dock,dock,100,(a,b)=>true,out _));
     Check((bool)Call("ExpansionDroneRoutes","Intersects",30f,-30f,0f,12f));
     Check(!(bool)Call("ExpansionDroneRoutes","Intersects",30f,80f,0f,12f));
+    uint GrassMask(float min,float max)=>(uint)Call("SurfaceGrass","SampleMask",min,max);
+    Check(GrassMask(-40,40)==65535 && GrassMask(-10,-1)==0 && GrassMask(19,28)==0);
+    Check(GrassMask(-.08f,.08f)==1 && GrassMask(17.4f,18)==32768 && GrassMask(.4f,.7f)==0);
+    for(int i=0;i<16;i++){
+        float point=i*1.16f;
+        Check(GrassMask(point-.09f,point+.09f)==1u<<i);
+    }
+    int samples=System.Numerics.BitOperations.PopCount(GrassMask(5,10));
+    Check(samples*samples==16);
+    Console.WriteLine($"Grass grid, isolated 5x5 floor: {samples*samples} candidate rays out of 256 PASS");
+    Check(!(bool)Call("GrassHider","Overlap",-10f,-1f,0f,2f));
+    Check((bool)Call("GrassHider","Overlap",-10f,1f,0f,2f));
     Check((bool)Call("SurfaceGrass","NearGrid",-11,3,-8,4,-5,0));
     Check(!(bool)Call("SurfaceGrass","NearGrid",60,80,62,81,0,0));
     Check((bool)Call("SurfaceGrass","NearGrid",-400,-400,400,400,10,10));

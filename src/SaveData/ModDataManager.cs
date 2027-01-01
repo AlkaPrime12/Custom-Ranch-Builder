@@ -459,12 +459,33 @@ namespace SlimeCorralSpawn.SaveData
             Save();
         }
 
+        // A drag updates many pieces in one edit. Index the current list once per edit.
+        static readonly Dictionary<string,int> structureSlots = new(StringComparer.Ordinal);
+        static List<StructureSaveEntry> editStructures;
+        static int editCount;
+
+        static StructureSaveEntry FindStructure(List<StructureSaveEntry> list,string id)
+        {
+            if (editDepth==0) return list.Find(s=>s?.UniqueId==id);
+            if (editStructures==list && editCount==list.Count)
+            {
+                if(!structureSlots.TryGetValue(id,out int slot))return null;
+                if(list[slot]?.UniqueId==id)return list[slot];
+            }
+            structureSlots.Clear();
+            for(int i=0;i<list.Count;i++)
+                if(list[i]?.UniqueId is string key)structureSlots.TryAdd(key,i);
+            editStructures=list;
+            editCount=list.Count;
+            return structureSlots.TryGetValue(id,out int index) ? list[index] : null;
+        }
+
         public static void SaveStructure(StructureSaveEntry structure, bool defer = false)
         {
-            CustomSlimes.WorldMapLayer.Dirty();
+            if (string.IsNullOrEmpty(structure?.UniqueId)) return;
             EnsureSlotLoaded();
-
-            var existing = currentData.Structures.Find(s => s.UniqueId == structure.UniqueId);
+            var list=currentData.Structures ??= new();
+            var existing = FindStructure(list,structure.UniqueId);
             if (existing != null)
             {
                 existing.DefinitionId = structure.DefinitionId;
@@ -474,6 +495,7 @@ namespace SlimeCorralSpawn.SaveData
                 existing.ScaleXYZ = structure.ScaleXYZ;
                 existing.SizeX = structure.SizeX;
                 existing.SizeZ = structure.SizeZ;
+                existing.Surface = structure.Surface;
                 existing.Mat = structure.Mat;
                 existing.Tint = structure.Tint;
             }
@@ -489,12 +511,19 @@ namespace SlimeCorralSpawn.SaveData
                     ScaleXYZ = structure.ScaleXYZ,
                     SizeX = structure.SizeX,
                     SizeZ = structure.SizeZ,
+                    Surface = structure.Surface,
                     Mat = structure.Mat,
                     Tint = structure.Tint
                 });
+                if (editDepth!=0)
+                {
+                    structureSlots[structure.UniqueId]=list.Count-1;
+                    editCount=list.Count;
+                }
             }
 
-            if (defer) QueueSceneSave(); else Save();
+            if (defer || editDepth!=0) QueueSceneSave();
+            else { CustomSlimes.WorldMapLayer.Dirty(); Save(); }
         }
 
         public static void RemoveStructure(string uniqueId)
@@ -675,7 +704,9 @@ namespace SlimeCorralSpawn.SaveData
         private static bool pendingEdit;
         internal readonly struct SceneEdit : System.IDisposable {
             public void Dispose(){
-                if(--editDepth==0 && pendingEdit){
+                if(--editDepth!=0)return;
+                editStructures=null;
+                if(pendingEdit){
                     pendingEdit=false;
                     QueueSceneSave();
                 }
