@@ -283,7 +283,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                         dock.anchoredPosition=new Vector2(18-32*Mathf.Pow(1-progress,3),dockTop)*UIBlueprint.ScaleFactor;
                     if(selectionCount && shownCount!=SceneSelection.Count){
                         shownCount=SceneSelection.Count;
-                        selectionCount.text=Loc.T("solid_selection")+"  "+shownCount;
+                        selectionCount.text=T("Seleccionados","Selected")+"  "+shownCount;
                     }
                     if(toolNetwork!=null && Time.unscaledTime>statusAt){
                         statusAt=Time.unscaledTime+.25f;
@@ -706,7 +706,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                         T("Arrastrá para seleccionar  ·  Ctrl para sumar","Drag to select  ·  Ctrl to add"),0,-155,461,35,16).color=palette.TextCategoryColor;
                 }
                 else if(group==0){
-                    if(target!=null)ItemHeader(213,470);else selectionCount=Caption(dock,target?.Key??(SceneSelection.Count>0?Loc.T("solid_selection")+"  "+SceneSelection.Count:Tool.SelectedKey),0,215,451,48,21);
+                    if(target!=null)ItemHeader(213,470);else selectionCount=Caption(dock,target?.Key??(SceneSelection.Count>0?T("Seleccionados","Selected")+"  "+SceneSelection.Count:Tool.SelectedKey),0,215,451,48,21);
                     void Mode(int n,string label,int x,Tool.Mode mode){
                         bool active=Tool.CurrentMode==mode;
                         var tile=Key(dock,"",x,125,109,78,()=>Tool.SetGizmoMode(mode),active);
@@ -743,7 +743,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                     if(SceneSelection.HasAny){
                         Pair(T("Duplicar","Duplicate"),-1,-188,Tool.DuplicateNow);
                         Pair(Loc.T("st_delete"),1,-188,Tool.ToggleDeleteMode,Tool.DeleteMode);
-                        Wide(T("Soltar selección","Deselect"),-244,SceneSelection.Clear);
+                        Wide(T("Soltar selección","Deselect"),-244,()=>{Tool.SuspendInput();SceneSelection.Clear();});
                     }else{
                         Pair(T("< Modelos","< Models"),-1,-195,()=>Change(ModelTab));
                         Pair(T("Compactar","Compact"),1,-195,()=>expanded=false,true);

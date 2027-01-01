@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using SlimeCorralSpawn.SaveData;
 
@@ -50,6 +51,37 @@ namespace SlimeCorralSpawn.AreaMaps
             if (result.Plots.Count != 0) result.Zones.Clear();
             result.Plots.Clear();
             return result;
+        }
+
+        // Repair only matching assets. Do not round or use Unity's approximate vector equality.
+        internal static AreaSelection Repair(ModSaveData saved, ModSaveData incoming, string zone)
+        {
+            var remove = new AreaSelection();
+            static (string,string,float,float,float) Key(string catalog,string model,float[] p)
+                => (catalog,model,p[0],p[1],p[2]);
+            var models = incoming.SceneModels.Select(p => Key(p.Zone,p.Key,p.Position)).ToHashSet();
+            var structures = incoming.Structures.Select(p => Key(null,p.DefinitionId,p.Position)).ToHashSet();
+            foreach (var p in saved.SceneModels)
+                if (p?.Position?.Length == 3 && models.Contains(Key(p.Zone,p.Key,p.Position)) &&
+                    (Owner(p.UniqueId) is not string id || id == zone)) remove.Models.Add(p.UniqueId);
+            foreach (var p in saved.Structures)
+                if (p?.Position?.Length == 3 && structures.Contains(Key(null,p.DefinitionId,p.Position)) &&
+                    (Owner(p.UniqueId) is not string id || id == zone)) remove.Structures.Add(p.UniqueId);
+            if (zone == null) return remove;
+
+            // Keep the same zone, quests and unlocks. Moved originals still own their old IDs.
+            remove.Zones.Add(zone);
+            var owned = ForInstallations(saved, new HashSet<string>{zone});
+            foreach (var p in incoming.SceneModels)
+                if (owned.Models.Contains(p.UniqueId)) p.UniqueId = $"area_scene_{zone}_{Guid.NewGuid():N}";
+            foreach (var p in incoming.Structures)
+                if (owned.Structures.Contains(p.UniqueId)) p.UniqueId = $"area_structure_{zone}_{Guid.NewGuid():N}";
+            incoming.Plots.RemoveAll(p => owned.Plots.Contains(p.UniqueId));
+            incoming.Encounters.RemoveAll(p => owned.Encounters.Contains(p.Id));
+            incoming.Spawners.RemoveAll(p => owned.Spawners.Contains(p.Id));
+            incoming.Strokes.RemoveAll(p => owned.Strokes.Contains(p.UniqueId));
+            incoming.Polygons.RemoveAll(p => owned.Polygons.Contains(p.UniqueId));
+            return remove;
         }
 
         private static string Owner(string id)

@@ -662,6 +662,22 @@ namespace SlimeCorralSpawn.SaveData
         {
             var removed = new ModSaveData();
             if (ids.Count == 0 || currentData == null) return removed;
+            // Repeated single-model deletes reuse the placement index. Scene order
+            // isn't identity: the save, history and network all address pieces by UID.
+            if(ids.Count==1 && currentData.SceneModels is {} models){
+                using var it=ids.GetEnumerator();
+                if(it.MoveNext() && it.Current is string key && SceneIndex(models,key) is int slot && slot>=0){
+                    removed.SceneModels.Add(models[slot]);
+                    int last=models.Count-1;
+                    if(slot!=last){
+                        models[slot]=models[last];
+                        if(models[slot]?.UniqueId is string moved)SceneSlots[moved]=slot;
+                    }
+                    models.RemoveAt(last);SceneSlots.Remove(key);_indexedCount=models.Count;
+                    QueueSceneSave();
+                    return removed;
+                }
+            }
             currentData.SceneModels?.RemoveAll(row =>
             {
                 if (row?.UniqueId == null || !ids.Contains(row.UniqueId)) return false;

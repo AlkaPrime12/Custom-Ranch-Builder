@@ -49,9 +49,9 @@ namespace SlimeCorralSpawn.Patches
             if (!Active || __instance == null) return;
             try
             {
-                if (!__instance.IsPlaceholderVisible)
+                if (!GadgetPlacementHelper.IsPlaceholderVisible(__instance))
                 {
-                    GadgetPlacementHelper.OnPlacementEnded();
+                    GadgetPlacementHelper.GetActiveGadgetItem();
                     return;
                 }
                 GadgetPlacementHelper.SetActiveItem(__instance);

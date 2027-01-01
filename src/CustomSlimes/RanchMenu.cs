@@ -136,6 +136,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             _open = null;
             if (!UI.CursorGuard.InGameplay || Time.timeScale == 0f) return false;
 
+            Gadgets.GadgetPlacementHelper.CloseEmptyGrid();
             if (From == Source.Draft)
             {
                 if (!Spawners.SpawnerMenuUI.IsOpen) return false;

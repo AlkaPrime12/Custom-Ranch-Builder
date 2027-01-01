@@ -229,7 +229,8 @@ namespace SlimeCorralSpawn.SaveData
                     var after=copy.AreaZones.Find(x=>x?.Id==id);
                     return before==null||after==null||before.CustomWorld!=after.CustomWorld||
                         before.VanillaMissions!=after.VanillaMissions||!SameVector(before.Origin,after.Origin)||
-                        !SameVector(before.Size,after.Size);
+                        !SameVector(before.Size,after.Size) ||
+                        !MapDistrict.Same(before.Districts,after.Districts);
                 });
             ModDataManager.ReplaceCurrentData(copy,chartChanged);
             if(remove.Plots.Count!=0)WorldMapLayer.PlotsChanged();

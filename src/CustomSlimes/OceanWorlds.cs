@@ -470,7 +470,8 @@ namespace SlimeCorralSpawn.CustomSlimes
             starterRetry=now+1;
             var origin=Origin(_live);
             foreach(var s in ModDataManager.GetCurrentData().Structures){
-                if(s?.DefinitionId!="free_floor" || s.SizeX!=24 || s.SizeZ!=24 ||
+                if(s?.DefinitionId!="free_floor" || s.SizeX<24 || s.SizeZ<24 || s.SizeX>240 || s.SizeZ>240 ||
+                    (s.SizeX!=24 || s.SizeZ!=24) && (!_live.LocalStudio || s.UniqueId!="area_structure_"+_live.Id+"_1") ||
                     s.Position is not {Length:3} p || Math.Abs(p[0]-origin.x)>.1f ||
                     Math.Abs(p[1]-origin.y)>.1f || Math.Abs(p[2]-origin.z)>.1f ||
                     !StructureManager.TryGetPlacement(s.UniqueId,out _,out _,out _,out var root) || !root)continue;
@@ -489,7 +490,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                 if(b.size.x<.1f||b.size.y<.1f||b.size.z<.1f)return;
                 // The saved floor remains the editable anchor and safety collider.
                 // Reuse the game's actual flat-topped hill mesh without cloning its scripts.
-                var scale=new Vector3(30f/b.size.x,5f/b.size.y,30f/b.size.z);
+                var scale=new Vector3(s.SizeX*1.25f/b.size.x,5f/b.size.y,s.SizeZ*1.25f/b.size.z);
                 var island=new GameObject("CRB.NativeIsland");
                 try{
                     island.layer=floor.gameObject.layer;

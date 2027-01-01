@@ -72,6 +72,9 @@ namespace SlimeCorralSpawn.CustomSlimes
                     hit.normal.y<.8f || second.normal.y<.8f || Math.Abs(second.point.y-hit.point.y)>.45f){
                     _status.text=T("Buscá suelo plano para las dos terminales.","Find level ground for both terminals.");return;
                 }
+                if(!z.VanillaMissions && (MissionRegions.At(hit.point)!=z || MissionRegions.At(second.point)!=z)){
+                    _status.text=T("Colocá ambas terminales en la zona elegida.","Place both terminals inside the selected area.");return;
+                }
                 var p=MissionRegions.Local+hit.point-pos;
                 var station=new WorldStation(stationEdit??Guid.NewGuid().ToString("N"),stationName.Trim(),p.x,p.y,p.z,yaw){Scale=stationScale};
                 if(!station.Valid() || list.Exists(s=>s.Id!=station.Id && (MissionStations.At(z,s)-hit.point).sqrMagnitude<16)){

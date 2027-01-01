@@ -48,6 +48,7 @@ namespace SlimeCorralSpawn.SceneBuilder
         }
         public static void SetToolMode(ToolMode mode)
         {
+            BoxSelection.Cancel();
             LiquidFilter=0;
             if (mode == ToolMode.Delete && CurrentToolMode == ToolMode.Delete)
             {
@@ -262,7 +263,11 @@ namespace SlimeCorralSpawn.SceneBuilder
         }
 
         /// <summary>Alterna entre apuntar con cámara y usar el puntero, sin cambiar el modo del objeto.</summary>
-        public static void ToggleCursorUnlock() => SetCursorUnlocked(_lookLock);
+        public static void ToggleCursorUnlock(){
+            bool unlock=_lookLock;
+            SuspendInput();
+            SetCursorUnlocked(unlock);
+        }
         private static void SetCursorUnlocked(bool free)
         {
             _drag = 0;
@@ -299,6 +304,8 @@ namespace SlimeCorralSpawn.SceneBuilder
         {
             BoxSelection.Cancel();
             EndGroupGesture();
+            _gizmoSession.Clear();
+            _dragFromPad=false;
             UI.VirtualCursor.EndScenePointer();
             _drag = 0;
             _scaleHandle = -1;
@@ -328,6 +335,7 @@ namespace SlimeCorralSpawn.SceneBuilder
 
         private static void SetMode(Mode m)
         {
+            BoxSelection.Cancel();
             EndGroupGesture();
             if (m != Mode.Free && _mode == Mode.Free){
                 _frozen = _pos;
@@ -342,7 +350,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             ClearBodyDrag(endGesture: false);
             _scaleHandle = -1;
             _gizmoSession.Clear();
-            if (m!=Mode.Free) SetCursorUnlocked(true);
+            if (m!=Mode.Free || _selected==null) SetCursorUnlocked(true);
         }
 
         public static void UpdateStatic()
@@ -353,7 +361,10 @@ namespace SlimeCorralSpawn.SceneBuilder
                 return;
             }
             if (SaveData.ModDataManager.IsGuest && SaveData.RanchNetwork.ReadOnly) { if (IsActive) ExitSceneTool(); return; }
-            if (_selected == null && !_toolOpen && !_quickSelection && !SceneSelection.HasAny) return;
+            if (_selected == null && !_toolOpen && !_quickSelection && !SceneSelection.HasAny) {
+                if(_gestureActive || _drag!=0 || _scaleHandle>=0 || _bodyDragPending || _groupFreeDragging)SuspendInput();
+                return;
+            }
             if(_rmbLook && (!InputHelper.GetMouseButton(1) || OtherMenuOwnsPointer || !Application.isFocused || GamepadHelper.ChatBusy)){
                 _rmbLook=false;_lookLock=false;
             }
@@ -371,14 +382,14 @@ namespace SlimeCorralSpawn.SceneBuilder
                 return;
             }
             Camera cam = ModEntry.GetMainCamera();
-            if (cam == null) { _drag = 0; return; }
+            if (cam == null) { SuspendInput(); return; }
 
             if(_ghost!=null && _finishPending && _draft!=null && Time.unscaledTime>=_nextFinish){
                 _nextFinish=Time.unscaledTime+.35f;
                 try{_finishPending=!SceneFinish.PreviewDraft(_ghost,_draft);}
                 catch(Exception e){_finishPending=false;ModEntry.LogErrorOnce("Preview.Finish",e);}
             }
-            if (_toolOpen && SceneToolGUI.Typing) return;
+            if (_toolOpen && SceneToolGUI.Typing) { SuspendInput(); return; }
             if (_toolOpen && (InputHelper.GetKeyDown(KeyCode.F) || InputHelper.GetKeyDown(KeyCode.F6)))
             {
                 ToggleFreeCam();
@@ -388,6 +399,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             if (_toolOpen && _selected==null && GadgetEditor.ExternalFreeCamOwned &&
                 (InputHelper.GetKeyDown(KeyCode.Escape) || padBack))
             {
+                SuspendInput();
                 SetCursorUnlocked(true);
                 return;
             }
@@ -835,6 +847,10 @@ namespace SlimeCorralSpawn.SceneBuilder
         // ── Herramienta de escena: elegir / agarrar / soltar un colocado ──
         private static void UpdateSelectMode(Camera cam)
         {
+            // A new press owns a fresh gesture even when Unity skipped the release frame.
+            if(InputHelper.GetMouseButtonDown(0) && !_dragFromPad &&
+                (_drag!=0 || _scaleHandle>=0 || _groupFreeDragging || _bodyDragPending || BoxSelection.Pending(false)))
+                SuspendInput();
             if(_drag!=0 || _scaleHandle>=0 || _groupFreeDragging || _bodyDragPending){
                 BoxSelection.Cancel();
                 if(SceneSelection.HasAny && UpdateGroupEdit(cam))return;
@@ -863,12 +879,11 @@ namespace SlimeCorralSpawn.SceneBuilder
 
             bool overUI = PointerOverUI();
             _hoverRef = default;
-            if (!overUI && (_drag==0 && _scaleHandle<0 && !_groupFreeDragging) && (DeleteMode || InputHelper.GetMouseButtonDown(0) || _selected!=null)) _hoverRef = LiquidFilter==0 ? PickPlaced(cam, ReferenceScreenPoint()) :
-                SceneBuilderManager.FindPlacedByRayBounds(cam.ScreenPointToRay(ReferenceScreenPoint()),LiquidFilter);
             bool click = Time.unscaledTime - _startTime > 0.2f && InputHelper.GetMouseButtonDown(0) && !overUI;
-            bool modifySelection = click && InputHelper.CtrlHeld && _hoverRef.Valid && CurrentToolMode != ToolMode.Delete;
-            // Gizmos / arrastre del cuerpo (Roblox) consumen el gesto antes de re-seleccionar.
-            if (!modifySelection && !DeleteMode && SceneSelection.HasAny && UpdateGroupEdit(cam)) return;
+            // Resolve the visible handle before the scene raycast. A captured press cannot start a marquee.
+            if (!DeleteMode && SceneSelection.HasAny && !(click && InputHelper.CtrlHeld) && UpdateGroupEdit(cam)) return;
+            if (!overUI && (DeleteMode || click || _selected!=null)) _hoverRef = LiquidFilter==0 ? PickPlaced(cam, ReferenceScreenPoint()) :
+                SceneBuilderManager.FindPlacedByRayBounds(cam.ScreenPointToRay(ReferenceScreenPoint()),LiquidFilter);
             if(click && !DeleteMode && CursorUnlocked && !SceneToolGUI.Typing &&
                 (!_hoverRef.Valid || InputHelper.CtrlHeld)){
                 BoxSelection.Start(false,_hoverRef);
@@ -882,12 +897,7 @@ namespace SlimeCorralSpawn.SceneBuilder
                         _hoverRef.Valid?Vector3.Distance(cam.transform.position,_hoverRef.Position)+1:120))return;
                     if (_hoverRef.Valid && MatchesFilter(_hoverRef.Key))
                     {
-                        if(SceneBuilderManager.FindPlacedInternal(_hoverRef.UniqueId)!=null)
-                            Placement.UndoStack.PushSceneModelRemoved(_hoverRef.Zone,_hoverRef.Key,_hoverRef.Position,_hoverRef.Rotation,_hoverRef.ScaleMul);
-                        else Placement.BuildHistory.Removed(UI.StructureManager.GetSnapshot(_hoverRef.UniqueId));
-                        ModEntry.Instance?.LoggerInstance.Msg($"[SceneTool] Modelo borrado: {_hoverRef.Key}");
-                        SceneSelection.Remove(_hoverRef.UniqueId);
-                        SceneSelection.Clear();
+                        Placement.BuildHistory.RemoveGroup(new[]{_hoverRef.UniqueId},Loc.T("undo_delete"));
                         _hoverRef = default;
                     }
                 }
@@ -916,6 +926,7 @@ namespace SlimeCorralSpawn.SceneBuilder
         {
             if(!InputHelper.GetMouseButton(1))return false;
             if(!_rmbLook){
+                BoxSelection.Cancel();
                 _rmbLook=true;_lookLock=false;
                 if(_drag!=0 || _scaleHandle>=0)EndGroupGesture();
                 _drag=0;_scaleHandle=-1;
@@ -1106,10 +1117,12 @@ namespace SlimeCorralSpawn.SceneBuilder
             SceneSelection.Snapshot();
             _gestureBefore = SceneSelection.CopySnap();
             _gestureActive = _gestureBefore != null && _gestureBefore.Count > 0;
+            if (_gestureActive) SceneBuilderManager.BeginLiveGesture();
         }
 
         private static void EndGroupGesture()
         {
+            SceneBuilderManager.EndLiveGesture();
             if (!_gestureActive || _gestureBefore == null) { _gestureActive = false; return; }
             SceneSelection.Snapshot();
             var after = SceneSelection.CopySnap();

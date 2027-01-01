@@ -158,7 +158,13 @@ var grade=Activator.CreateInstance(Get("ToneShift"),120,-13,17);
         Check((int)recordType.GetProperty("TintRgb").GetValue(batchRestored)==13579);
         Check((string)surface.GetValue(Call("ModDataManager","FindStructure",structures,"floor32"))=="CRB.mat/Grass");
         Check((string)surface.GetValue(Call("ModDataManager","FindStructure",structures,"floor17"))=="CRB.mat/Stone");
-        Console.WriteLine("Mixed batch delete and restore across 10000 entries PASS");
+        for(int i=0;i<256;i++){
+            var single=Call("ModDataManager","TakeSelection",new HashSet<string>{"rock"+i});
+            Check(Index("rock"+i)==-1 && Index("rock4999")>=0);
+            Check(((System.Collections.IList)Call(single,"get_SceneModels")).Count==1);
+        }
+        Check(indexRows.Count==4744 && structures.Count==5000);
+        Console.WriteLine("Mixed batch delete and restore across 10000 entries and repeated indexed deletes PASS");
     }finally{
         Call("SceneSelection","Clear");
         scene.Clear();
@@ -377,11 +383,35 @@ var district=new{Name="Harbor",Points=new[]{new[]{-18,30},new[]{12,30},new[]{12,
     Hidden=true,Node=new[]{-11,2,26},Icon="Fields",Tint=0x42bb92};
 var districtValue=Load("MapDistrict",district);
 Check((bool)Call(districtValue,"Valid"));
+Check(!(bool)Call(districtValue,"ShowLabel",20f,20f));
 Call(districtValue,"set_Revealed",true);
 var districtList=(System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(Get("MapDistrict")));
 districtList.Add(districtValue);
 var freshDistricts=(System.Collections.IList)Call("MapDistrict","Fresh",districtList);
 Check(!(bool)Call(freshDistricts[0],"get_Revealed") && (bool)Call(districtValue,"get_Revealed"));
+Check(!(bool)Call(districtValue,"ShowLabel",0f,40f));
+Check((bool)Call(districtValue,"ShowLabel",20f,40f));
+Check(!(bool)Call("MapDistrict","Same",districtList,freshDistricts));
+Check(!(bool)Call(Load("MapDistrict",new{district.Name,district.Points,HideLabel=true}),"ShowLabel",20f,40f));
+Check(!(bool)Call(Load("MapDistrict",new{district.Name,Points=new[]{new[]{0,0},new[]{0,12},new[]{12,0}}}),"ShowLabel",20f,40f));
+{
+    var floor=new{UniqueId="area_structure_demo_1",DefinitionId="free_floor",Position=new[]{2,5,10}};
+    object Rock(string id,float y=5f,string model="rock")=>new{UniqueId=id,Key=model,Zone="Fields",Position=new[]{2f,y,10f}};
+    var repairSave=Load("ModSaveData",new{SceneModels=new[]{Rock("area_scene_demo_2",MathF.BitIncrement(5f)),
+        Rock("area_scene_demo_3"),Rock("mine",5f,"tree"),Rock("same"),Rock("area_scene_other_4")},
+        Structures=new[]{floor},Plots=new[]{new{UniqueId="area_plot_demo_0"}}});
+    var incoming=Load("ModSaveData",new{SceneModels=new[]{Rock("area_scene_demo_2")},Structures=new[]{floor},
+        Plots=new[]{new{UniqueId="area_plot_demo_0"}}});
+    var cut=Call("AreaSelection","Repair",repairSave,incoming,"demo");
+    HashSet<string> RemovedSet(string field)=>(HashSet<string>)Get("AreaSelection").GetField(field,flags).GetValue(cut);
+    Check(RemovedSet("Models").SetEquals(new[]{"area_scene_demo_3","same"}));
+    Check(RemovedSet("Structures").SetEquals(new[]{floor.UniqueId}));
+    Check(RemovedSet("Zones").SetEquals(new[]{"demo"}) && RemovedSet("Plots").Count==0);
+    var rockId=(string)Call(((System.Collections.IList)Call(incoming,"get_SceneModels"))[0],"get_UniqueId");
+    Check(rockId!="area_scene_demo_2" && (string)Call("AreaSelection","Owner",rockId)=="demo");
+    Check(((System.Collections.IList)Call(incoming,"get_Plots")).Count==0);
+    Console.WriteLine("Repair preserves moved pieces, neighbouring installations, plots and other models PASS");
+}
 Check((bool)Call(districtValue,"Inside",1f,45f) && !(bool)Call(districtValue,"Inside",1f,55f));
 Check(!(bool)Call(Load("MapDistrict",new{district.Name,district.Points,Hidden=true}),"Valid"));
 Check(!(bool)Call(Load("MapDistrict",new{district.Name,Points=new[]{new[]{0,0},new[]{1,1},new[]{2,2}}}),"Valid"));
@@ -451,7 +481,8 @@ Check(!(bool)Call(studio,"get_Published"));
 Call(studio,"ValidateStory");
 Console.WriteLine("Local studio persists, DLL cannot grant itself editing access PASS");
 var imported=Call("WorldStory","From",first);
-var zone=Load("AreaZoneSaveEntry",new{Id="zone",PackageId=original,CustomWorld=true,Story=imported,Origin=new[]{2600,64,2600},Size=new[]{512,512,512}});
+var zone=Load("AreaZoneSaveEntry",new{Id="zone",PackageId=original,CustomWorld=true,Story=imported,
+    Districts=new[]{new{district.Name,district.Points,district.Node,district.Hidden,Revealed=true,HideLabel=true}},Origin=new[]{2600,64,2600},Size=new[]{512,512,512}});
 Check((bool)Call(zone,"get_Published"));
 Check(!(bool)Call(linkedPod,"Available",zone));
 Check((bool)Call(zone,"ReadMission",0));
@@ -471,6 +502,10 @@ for(int i=0;i<frames.Length;i++)received=Call(receiver,"Receive",3,i,frames.Leng
 var rows=(Dictionary<string,string>)Call(received,"get_Rows");
 var guest=JsonSerializer.Deserialize(rows["zzone"],Get("AreaZoneSaveEntry"));
 Call(guest,"ValidateStory");
+var guestDistrict=((System.Collections.IList)Call(guest,"get_Districts"))[0];
+Check((bool)Call(guestDistrict,"get_Revealed") && (bool)Call(guestDistrict,"get_HideLabel"));
+Check((string)Call(guestDistrict,"get_Name")=="Harbor" && ((float[])Call(guestDistrict,"get_Node")).SequenceEqual(new[]{-11f,2f,26f}));
+Console.WriteLine("RanchPacket mission, district name, node, unlock and label setting roundtrip PASS");
 Check((bool)Call(guest,"Visit",18f,5f,-40f));
 Check(!(bool)Call(guest,"Visit",18f,5f,-40f));
 Check((int)Call(guest,"get_Completed")==2);
@@ -934,6 +969,10 @@ partsList[0]=piece;
 Check(((int[])Call("WorldChart","DrawOverlay",shapes,100f,100f)).All(c=>c==0));
 Console.WriteLine("No synthetic silhouettes for unloaded placements PASS");
 var frame=Activator.CreateInstance(climate);
+var editImage=(int[])Call("WorldChart","Atlas","test/slot1/edit",shapes,100f,100f,frame,true,null);
+Check(editImage.Any(c=>c!=0));
+Check(((int[])Call("WorldChart","DrawOverlay",shapes,100f,100f)).All(c=>c==0));
+Console.WriteLine("Editor can preview an unvisited area without polluting in-game map sheets PASS");
 var whole=(int[])Call("WorldChart","Atlas","test/slot1",shapes,100f,100f,frame,true,null);
 Check(whole.All(c=>c==0));
 footprint.GetProperty("Source",flags).SetValue(piece,persistentId);

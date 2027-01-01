@@ -25,6 +25,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             if(p==null || SceneBuilderManager.FindPlacedInternal(p.UniqueId)!=p)return false;
             var row=SaveData.ModDataManager.FinishTarget(p.UniqueId);
             if(row==null || row.Key!=p.Key || row.Zone!=p.Zone || row.NativeId!=p.NativeId)return false;
+            if(row.Finish==finish && row.TintRgb==tint && p.Finish==finish && p.TintRgb==tint)return true;
             row.Finish=p.Finish=finish;
             row.TintRgb=p.TintRgb=tint;
             if(p.LiveInstanceId!=0)Schedule(p);
@@ -118,6 +119,10 @@ namespace SlimeCorralSpawn.SceneBuilder
         }
         internal static void Paint(PlacedSceneModel p,int index,bool texture,string source,int tint)
         {
+            if(index<0 && !(p.Finish?.StartsWith(Prefix,StringComparison.Ordinal)??false)){
+                if(texture)p.Finish=source;else p.TintRgb=tint;
+                return;
+            }
             var parts=Read(p.Finish);
             if(index<0){
                 if(texture)parts[-1]=parts[-1] with{Source=source};else p.TintRgb=tint;

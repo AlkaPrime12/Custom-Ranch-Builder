@@ -17,8 +17,23 @@ namespace SlimeCorralSpawn.Gadgets
 
         public static void SetActiveItem(Il2CppGadgetItem item) => _activeItem = item;
 
+        internal static void CloseEmptyGrid()
+        {
+            try
+            {
+                var items=Il2Cpp.SceneContext.Instance?.Player?.GetComponentInChildren<Il2CppMonomiPark.SlimeRancher.Player.PlayerItems.PlayerItemController>(true);
+                if(!items || !items._playerState || items._playerState.InVacMode || items._playerState.GadgetModeActive?.Value!=true || !items.GadgetItem ||
+                    items.GadgetItem.HasHeldGadget() || items.GadgetItem._holdingPickedUpGadget)return;
+                items.ToggleItem(default);
+                OnPlacementEnded();
+            }
+            catch(System.Exception ex){ModEntry.LogErrorOnce("Gadget.CloseGrid",ex);}
+        }
+
         public static void Tick()
         {
+            if(InputHelper.GetKeyDown(KeyCode.Escape) && !GadgetEditor.IsEditing && !SceneBuilder.SceneBuilderTool.IsActive &&
+                !CustomSlimes.RanchNavigation.Active && Time.timeScale>0) CloseEmptyGrid();
             if (!CustomActive)
             {
                 if (!_loggedNeedConfig && _activeItem != null)
@@ -37,7 +52,7 @@ namespace SlimeCorralSpawn.Gadgets
             }
 
             var item = GetActiveGadgetItem();
-            if (item == null || !IsPlaceholderVisible(item)) return;
+            if (item == null) return;
             ForcePlacementValid(item);
         }
 
@@ -45,7 +60,7 @@ namespace SlimeCorralSpawn.Gadgets
         {
             if (!CustomActive) return false;
             var item = GetActiveGadgetItem();
-            return item != null && IsPlaceholderVisible(item);
+            return item != null;
         }
 
         public static void ForcePlacementValid(Il2CppGadgetItem item)
@@ -113,19 +128,24 @@ namespace SlimeCorralSpawn.Gadgets
         public static Il2CppGadgetItem GetActiveGadgetItem()
         {
             if (_activeItem != null && IsPlaceholderVisible(_activeItem)) return _activeItem;
-            _activeItem = null;
+            if (!ReferenceEquals(_activeItem, null)) OnPlacementEnded();
             return null;
         }
 
-        private static bool IsPlaceholderVisible(Il2CppGadgetItem item)
+        internal static bool IsPlaceholderVisible(Il2CppGadgetItem item)
         {
-            try { return item != null && item.IsPlaceholderVisible; }
+            try
+            {
+                if (!item || !item.isActiveAndEnabled || !item.IsPlaceholderVisible || !item.HasHeldGadget()) return false;
+                var gadget = item.GetPlaceholderGadget();
+                return gadget && gadget.gameObject.activeInHierarchy;
+            }
             catch { return false; }
         }
 
         public static void DrawHud()
         {
-            if (!IsPlacingGadget()) return;
+            if (Time.timeScale <= 0 || GadgetEditor.FreeCamActive || SceneBuilder.SceneBuilderTool.IsActive || !IsPlacingGadget()) return;
             CustomSlimes.RanchScreen.BuildOverlay.Show(string.Format(Loc.T("gadget_height_hud"), ManualHeightOffset.ToString("+0.0;-0.0;0.0")));
         }
     }

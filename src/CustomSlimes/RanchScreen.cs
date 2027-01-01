@@ -51,6 +51,7 @@ namespace SlimeCorralSpawn.CustomSlimes
 
         internal static void Opened(RanchMenu menu, UITheme theme, FontTheme font)
         {
+            if(RanchNavigation.From!=RanchNavigation.Source.MapNode)mapEdit=null;
             _menu = menu;
             _theme = theme;
             _worldTheme=theme;
@@ -100,7 +101,16 @@ namespace SlimeCorralSpawn.CustomSlimes
             if(!Ready || _menu==null || _panel==null || !_menu.isOpen)return;
             if(_page==Page.Weather && mapEdit!=null){Render(Page.MapEdit);return;}
             if(_page==Page.District){Render(Page.MapEdit);return;}
-            if(_page==Page.MapEdit){OpenWorlds();return;}
+            if(_page==Page.MapEdit){
+                var previous=mapEdit;mapEdit=null;
+                if(previous?.CustomWorld==false)Render(Page.Tools);
+                else if(browseWorlds && _worlds!=null)Render(Page.Worlds);
+                else OpenWorlds();
+                return;
+            }
+            if(_page is Page.Encounters or Page.Missions && CanEditMap()){
+                MissionRegions.Editing=null;Render(Page.MapEdit);return;
+            }
             if(_page==Page.WorldTerms){Render(Page.PublishWorld);return;}
             if(_page==Page.MissionEdit){BackLetter();return;}
             if(_page==Page.Missions && RanchNavigation.From==RanchNavigation.Source.Intercom){_menu.Close();return;}
@@ -319,7 +329,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             bool online=Starlight.Networking.Multiplayer.IsActive;
             if(!Docked)Box(0,403,1134,92,UIColor.AccentAlternate,26).raycastTarget=false;
             var title = page==Page.NewStudio?T("Nuevo mundo","New world"):page==Page.Missions?(AtStation?T("Intercom · Fans","Intercom · Fan stories"):T("Misiones de fans","Fan missions")):page==Page.MissionEdit?EditorTitle():
-                page==Page.PublishWorld?T("Exportar mundo","Export world"):page==Page.WorldTerms?T("Créditos y uso","Credits and use"):page is Page.MapEdit or Page.District?T("Editar mapa","Edit map"):page==Page.Weather?T("Clima","Weather"):page==Page.House?Loc.T("house_title"):page==Page.Wardrobe?T("Cápsulas de moda","Fashion Pods"):page==Page.Product?T("Diseñar plort","Plort design"):page is Page.Journal or Page.Largo?"Slimepedia":page==Page.Brush?T("Pincel","Brush"):page==Page.Naming?T("Guardar plano","Save prefab"):page == Page.Finish ? T("Acabado","Appearance") : page == Page.Worlds ? T("Mundos","Worlds") :
+                page==Page.PublishWorld?T("Exportar mundo","Export world"):page==Page.WorldTerms?T("Créditos y uso","Credits and use"):page==Page.District&&!string.IsNullOrWhiteSpace(draftZone?.Name)?draftZone.Name.Replace("<","‹"):page is Page.MapEdit or Page.District?T("Editar mapa","Edit map"):page==Page.Weather?T("Clima","Weather"):page==Page.House?Loc.T("house_title"):page==Page.Wardrobe?T("Cápsulas de moda","Fashion Pods"):page==Page.Product?T("Diseñar plort","Plort design"):page is Page.Journal or Page.Largo?"Slimepedia":page==Page.Brush?T("Pincel","Brush"):page==Page.Naming?T("Guardar plano","Save prefab"):page == Page.Finish ? T("Acabado","Appearance") : page == Page.Worlds ? T("Mundos","Worlds") :
 #if !WORLDS_ONLY
                 page == Page.Tools ? ToolTitle :
 #endif

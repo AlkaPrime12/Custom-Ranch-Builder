@@ -48,7 +48,8 @@ namespace SlimeCorralSpawn.CustomSlimes
             }
             Object.Destroy(shell);
         }
-        internal static GameObject Visual(Transform source,bool treasure=false){
+        internal static GameObject Visual(Transform source,bool treasure=false)=>VisualExcept(source,treasure,null);
+        internal static GameObject VisualExcept(Transform source,bool treasure,Transform skip){
             var b=source.lossyScale;
             if(!Usable(b) || Mathf.Abs(b.x)<.0001f || Mathf.Abs(b.y)<.0001f || Mathf.Abs(b.z)<.0001f)return null;
             var result=new GameObject("CRB.Visual."+source.name);
@@ -56,6 +57,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             Object.DontDestroyOnLoad(result);
             int count=0;
             foreach(var r in source.GetComponentsInChildren<Renderer>(true)){
+                if(skip && r.transform.IsChildOf(skip))continue;
                 if(!treasure && !r.enabled)continue;
                 var skin=treasure?r.TryCast<SkinnedMeshRenderer>():null;
                 var mesh=skin!=null?skin.sharedMesh:r.GetComponent<MeshFilter>()?.sharedMesh;

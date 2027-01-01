@@ -182,6 +182,28 @@ namespace SlimeCorralSpawn.SceneBuilder
             return true;
         }
 
+        // First change replaces the row (undo may still own the old arrays). Subsequent
+        // frames can update this gesture's private copy while saves stay current.
+        static readonly Dictionary<string,SceneModelSaveEntry> liveRows = new();
+        static bool liveGesture;
+        internal static void BeginLiveGesture(){ liveRows.Clear(); liveGesture=true; }
+        internal static void EndLiveGesture(){ liveRows.Clear(); liveGesture=false; }
+        static void PersistTransform(PlacedSceneModel p, bool resized)
+        {
+            if(liveGesture && !resized && liveRows.TryGetValue(p.UniqueId,out var row) &&
+                ReferenceEquals(row,ModDataManager.FinishTarget(p.UniqueId)))
+            {
+                var v=p.Position;var q=p.Rotation;
+                row.Position[0]=v.x;row.Position[1]=v.y;row.Position[2]=v.z;
+                row.Rotation[0]=q.x;row.Rotation[1]=q.y;row.Rotation[2]=q.z;row.Rotation[3]=q.w;
+                ModDataManager.QueueSceneSave();
+                return;
+            }
+            PersistPlaced(p);
+            if(liveGesture && ModDataManager.FinishTarget(p.UniqueId) is {Position.Length:3,Rotation.Length:4} updated)
+                liveRows[p.UniqueId]=updated;
+        }
+
         internal static bool ApplyLive(string uid, Vector3 pos, Quaternion rot, Vector3 scaleMul)
         {
             if (string.IsNullOrEmpty(uid) || !_placed.TryGetValue(uid, out var p) || p == null) return false;
@@ -201,9 +223,15 @@ namespace SlimeCorralSpawn.SceneBuilder
                 t.SetPositionAndRotation(pos,rot);
                 if(resized)t.localScale = Vector3.Scale(p.NativeScale.sqrMagnitude > 0.00001f ? p.NativeScale : Vector3.one, scaleMul);
             }
-            if (go != null && Moved.Add(p)) BoundsUpdates.Enqueue(p);
-            _refreshBoundsAt = Time.realtimeSinceStartup + .08f;
-            PersistPlaced(p);
+            if (go != null){
+                PlacedSceneRenderBudget.MoveBounds(p,resized);
+                if(Moved.Add(p)) BoundsUpdates.Enqueue(p);
+                if(!liveGesture || _lastMoveFrame!=Time.frameCount){
+                    _lastMoveFrame=Time.frameCount;
+                    _refreshBoundsAt=Time.realtimeSinceStartup+.08f;
+                }
+            }
+            PersistTransform(p,resized);
             return true;
         }
 
@@ -363,7 +391,7 @@ namespace SlimeCorralSpawn.SceneBuilder
 
         internal static bool TryCachedBounds(string uid,out Bounds b){
             b=default;
-            return _placed.TryGetValue(uid,out var p) && p.LiveInstanceId!=0 && !Moved.Contains(p) &&
+            return _placed.TryGetValue(uid,out var p) && p.LiveInstanceId!=0 && (!Moved.Contains(p) || SceneSelection.Count>12 && PlacedSceneRenderBudget.ShiftedBounds(p.LiveInstanceId)) &&
                 PlacedSceneRenderBudget.TryBounds(p.LiveInstanceId,out b);
         }
         internal static bool TryWorldBoundsOf(string uid, out Bounds b)
@@ -963,6 +991,7 @@ namespace SlimeCorralSpawn.SceneBuilder
         private static float _nextAdoption;
         private static readonly HashSet<PlacedSceneModel> Moved = new();
         private static readonly Queue<PlacedSceneModel> BoundsUpdates = new();
+        private static int _lastMoveFrame=-1;
         private static float _refreshBoundsAt;
 
         // A drag can send hundreds of transforms per second. Recompute each final
@@ -1121,6 +1150,7 @@ namespace SlimeCorralSpawn.SceneBuilder
 
         public static void ResetLinksForSceneChange()
         {
+            EndLiveGesture();
             foreach (var kv in _placed) kv.Value.LinkedObject = null;
         }
 

@@ -15,7 +15,16 @@ namespace SlimeCorralSpawn.SceneBuilder
             public GameObject Root;
             public int Index;
             public bool HasBounds;
-            public Bounds Bounds;
+            public Bounds Bounds, Measured;
+            public bool Resizing;
+            public Vector3 MeasuredPosition;
+            public Quaternion MeasuredRotation;
+            public void RememberBounds(){
+                Resizing=false;
+                Measured=Bounds;
+                MeasuredPosition=Model.Position;
+                MeasuredRotation=Model.Rotation;
+            }
             public Vector3 Min, Max;
             public Renderer[] Renderers;
             public ShadowCastingMode[] Shadows;
@@ -131,6 +140,28 @@ namespace SlimeCorralSpawn.SceneBuilder
         private static float _nextPass;
         private static int _remaining;
 
+        // Keep picking in sync with the displayed transform until the mesh survey
+        // catches up. Always use the last measured box to avoid cumulative inflation.
+        internal static bool ShiftedBounds(int id)=>ByRoot.TryGetValue(id,out var e) && !e.Resizing;
+        internal static void MoveBounds(PlacedSceneModel model,bool resized){
+            if(!ByRoot.TryGetValue(model.LiveInstanceId,out var e) || !e.HasBounds)return;
+            e.Resizing|=resized;
+            var box=e.Measured;
+            var offset=box.center-e.MeasuredPosition;
+            if(!model.Rotation.Equals(e.MeasuredRotation)){
+                var delta=model.Rotation*Quaternion.Inverse(e.MeasuredRotation);
+                offset=delta*offset;
+                var r=box.extents;
+                var x=delta*new Vector3(r.x,0,0);
+                var y=delta*new Vector3(0,r.y,0);
+                var z=delta*new Vector3(0,0,r.z);
+                static Vector3 Abs(Vector3 v)=>new(Math.Abs(v.x),Math.Abs(v.y),Math.Abs(v.z));
+                box.extents=Abs(x)+Abs(y)+Abs(z);
+            }
+            box.center=model.Position+offset;
+            e.Bounds=box;e.Min=box.min;e.Max=box.max;
+        }
+
         internal static void RefreshBounds(PlacedSceneModel model)
         {
             if (!ByRoot.TryGetValue(model.LiveInstanceId, out var entry) ||
@@ -138,6 +169,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             IndexCopy(entry);
             entry.HasBounds = true;
             entry.Bounds = bounds;
+            entry.RememberBounds();
             UpdatePlane(entry,true);
             if (entry.Renderers != null)
             {
@@ -201,6 +233,7 @@ namespace SlimeCorralSpawn.SceneBuilder
                         shadow.Add(r.shadowCastingMode);
                     }
                 }
+                entry.RememberBounds();
                 IndexCopy(entry);
                 UpdatePlane(entry,true);
                 if (terrain || !entry.HasBounds || detail.Count == 0) return;

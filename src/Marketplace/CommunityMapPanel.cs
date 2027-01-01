@@ -493,7 +493,7 @@ namespace SlimeCorralSpawn.Marketplace
             Theme.Label(new Rect(x + 12, y + 33, width - 24, 84), question, _wrapStyle, Theme.Ink);
             y += 133;
             string keep = request.SameMap != null
-                ? T("Conservar la instalación actual", "Keep current installation")
+                ? T("Reparar y conservar construcciones", "Repair and keep builds")
                 : T("Instalar y conservar lo que hay", "Install and keep existing items");
             if (Button(new Rect(x, y, width, 38), keep, Theme.Teal))
                 CompleteInstallation(request, false);
@@ -514,7 +514,7 @@ namespace SlimeCorralSpawn.Marketplace
             {
                 var zone = AreaMapService.Install(request, replace);
                 Status(zone == request.SameMap
-                    ? T("Se conservó la instalación de ", "Kept the installation of ") + zone.Name
+                    ? T("Se reparó ", "Repaired ") + zone.Name
                     : T("Zona guardada. Cargando los modelos de ", "Area saved. Loading models for ") + zone.Name);
                 _localDirty = true;
             }

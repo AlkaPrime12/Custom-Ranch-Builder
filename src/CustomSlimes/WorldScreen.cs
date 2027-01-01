@@ -20,14 +20,27 @@ namespace SlimeCorralSpawn.CustomSlimes
         private static int _environmentTab;
         static bool nightSky;
         private static string _worldName="",studioName="",studioDescription="";
+        static int studioWidth=24,studioDepth=24;
+        static bool browseWorlds;
         private static void NewStudio(){
             Box(0,207,1084,228,UIColor.AccentAlternate,24);
 #if !WORLDS_ONLY
             LaterArt(_panel,0,-420,207,151,151);
 #endif
             Text(T("Estudio de creación","Creation studio"),94,257,817,59,29,true);
-            Text(T("Empezá con un piso de 24 x 24. Cada estudio guarda sus propias construcciones, su clima y sus misiones.",
-                "Start with a 24 x 24 floor. Each studio saves its own buildings, weather and missions."),94,168,817,89,21,true);
+            void Dimension(string name,int x,bool horizontal){
+                var value=Text("",x,164,231,58,20);
+                void Step(int step){
+                    ref int size=ref (horizontal?ref studioWidth:ref studioDepth);
+                    size=Math.Clamp(size+step,24,240);
+                    value.text=name+"  "+size+" m";
+                }
+                Step(0);
+                Button("−",x-150,164,60,55,()=>Step(-12),true);
+                Button("+",x+150,164,60,55,()=>Step(12),true);
+            }
+            Dimension(T("Ancho","Width"),-124,true);
+            Dimension(T("Largo","Depth"),291,false);
             var nameInput=Field(T("Nombre","Name"),studioName,22,65,64,v=>studioName=v);
             var descriptionInput=Field(T("Descripción","Description"),studioDescription,-89,119,1000,v=>studioDescription=v);
             Button("Aa",-300,22,76,57,()=>Keys(nameInput),true);
@@ -40,14 +53,24 @@ namespace SlimeCorralSpawn.CustomSlimes
                     _status.text=T("Escribí al menos tres caracteres","Enter at least three characters");return;
                 }
                 var studio=OceanWorlds.Blank(Guid.NewGuid().ToString("N"),name);
+                studio.Pieces.Structures[0].SizeX=studioWidth;
+                studio.Pieces.Structures[0].SizeZ=studioDepth;
                 studio.Description=(descriptionInput.text??studioDescription).Trim();
                 OceanWorlds.Place(studio);
                 studioName=studioDescription="";
+                studioWidth=studioDepth=24;
             });
+        }
+        static string StudioSize(string id){
+            var data=ModDataManager.GetCurrentData();
+            var z=data?.AreaZones.Find(a=>a.PackageId==id && a.CustomWorld);
+            if(z==null)return "24 × 24";
+            var floor=data.Structures.Find(s=>s.DefinitionId=="free_floor" && s.UniqueId?.StartsWith("area_structure_"+z.Id+"_")==true);
+            return floor==null?"":$"{floor.SizeX} × {floor.SizeZ}";
         }
         private static void OpenWorlds()
         {
-            mapEdit=null;
+            mapEdit=null;browseWorlds=false;
             _offset=BrowserMemory.State.At("worlds").Page;
             _worlds=Task.Run(AreaMapService.ListWorlds);
             Render(Page.Worlds);
@@ -56,12 +79,13 @@ namespace SlimeCorralSpawn.CustomSlimes
         private static void Worlds()
         {
             bool guest=Starlight.Networking.Multiplayer.IsClient;
-            bool inside=OceanWorlds.InWorld;
-            if(!inside || OceanWorlds.CanAuthor)Button(T("Clima","Weather"),inside?76:-467,295,inside?102:155,62,OpenWeather,true);
-            if(WorldPortals.Ready&&!guest)Button(T("Quitar portal","Remove portal"),inside?361:0,-394,inside?356:295,55,()=>{OceanWorlds.RemovePortal();Render(Page.Worlds);},true);
+            bool inside=OceanWorlds.InWorld && !browseWorlds;
+            if(!inside && OceanWorlds.InWorld)Button(T("Mundo actual","Current world"),-426,295,233,62,OpenWorlds,true);
+            else if(!inside || OceanWorlds.CanAuthor)Button(T("Clima","Weather"),inside?76:-467,295,inside?102:155,62,OpenWeather,true);
+            if(WorldPortals.Ready&&!guest&&!browseWorlds)Button(T("Quitar portal","Remove portal"),inside?361:0,-394,inside?356:295,55,()=>{OceanWorlds.RemovePortal();Render(Page.Worlds);},true);
             if(!inside)Button(T("Misiones","Missions"),-210,295,303,62,OpenJournal,true);
-            if(!inside && !guest)Button(T("+ Nuevo mundo","+ New world"),159,295,263,62,()=>Render(Page.NewStudio));
-            else if(!inside)Text(T("Solo anfitrión","Host only"),159,295,257,60,20,false,UIColor.TextCategory);
+            if(!OceanWorlds.InWorld && !guest)Button(T("+ Nuevo mundo","+ New world"),159,295,263,62,()=>Render(Page.NewStudio));
+            else if(!inside && guest)Text(T("Solo anfitrión","Host only"),159,295,257,60,20,false,UIColor.TextCategory);
             _status=inside?Text("",-194,-394,699,55,19,true):
                 Text(MissionPacks.Status??"",-340,-394,385,58,16,true);
             Button(T("Volver al rancho","Return to ranch"),428,295,241,62,()=>OceanWorlds.Go(null),true);
@@ -71,7 +95,11 @@ namespace SlimeCorralSpawn.CustomSlimes
                 _status.text="";
                 var z=OceanWorlds.Environment;
                 Button(T("Misiones","Missions"),215,295,152,62,OpenJournal);
-                if(OceanWorlds.CanAuthor)Button(T("Editar mapa","Edit map"),-398,-394,277,55,()=>EditMap(z),true);
+                if(OceanWorlds.CanAuthor){
+                    Button(T("Editar mapa","Edit map"),-444,-394,199,55,()=>EditMap(z),true);
+                    Button(T("+ Nodo","+ Map node"),-239,-394,195,55,()=>OpenNodePicker(z),true);
+                }
+                Button(T("Otros mundos","All worlds"),19,-394,294,55,()=>{browseWorlds=true;Render(Page.Worlds);},true);
                 if(!guest)Button(z.Published?T("Exportar nueva versión","Export new version"):T("Exportar DLL de mundo","Export world DLL"),0,-288,1081,64,BeginPublication);
                 if(!OceanWorlds.CanAuthor){WorldDetails(z);return;}
                 var labels=new[]{T("Cielo","Sky"),T("Mar","Sea"),T("Nubes","Clouds"),T("Sol","Sun"),T("Luna","Moon")};
@@ -166,14 +194,14 @@ namespace SlimeCorralSpawn.CustomSlimes
 #endif
                 Text(map.Name,-146,y+32,551,37,22,true);
                 Text(map.LocalStudio?T("Estudio de creación","Creation studio"):map.Description??"", -146,y-4,551,34,17,true);
-                Text(map.LocalStudio?"24 x 24":(map.Story?.Creator??map.Author??"")+"   /   "+map.PieceCount+T(" elementos"," pieces"),-146,y-40,551,32,16,true,UIColor.TextCategory);
+                Text(map.LocalStudio?StudioSize(map.Id):(map.Story?.Creator??map.Author??"")+"   /   "+map.PieceCount+T(" elementos"," pieces"),-146,y-40,551,32,16,true,UIColor.TextCategory);
                 if(guest)Text(WorldPortals.Link?.Id==map.Id?T("Portal activo","Active portal"):T("Solo anfitrión","Host only"),349,y,370,54,20,false,UIColor.TextCategory);
                 else if(MissionRegions.LockedBy(map.Id) is string needed)
                     Text(T("Requiere  ","Requires  ")+needed,349,y,370,56,17).richText=false;
                 else{
                     var local=zones?.Find(z=>z is {CustomWorld:true,Published:false} && z.PackageId==map.Id);
                     if(local!=null)Button(T("Editar mapa","Edit map"),230,y,194,61,()=>EditMap(local),true);
-                    Button(T("Colocar portal","Place portal"),local==null?349:437,y,local==null?347:205,61,()=>OceanWorlds.Place(map));
+                    if(!OceanWorlds.InWorld)Button(T("Colocar portal","Place portal"),local==null?349:437,y,local==null?347:205,61,()=>OceanWorlds.Place(map));
                 }
             }
             int shown=Math.Min(4,worlds.Count-_offset*4);

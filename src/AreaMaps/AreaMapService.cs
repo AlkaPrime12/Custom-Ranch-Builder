@@ -354,7 +354,8 @@ namespace SlimeCorralSpawn.AreaMaps
                 throw new InvalidOperationException("Cambió la partida o el contenido de la zona. Volvé a elegir dónde instalar.");
             if (review.Existing.Count > 0 && !replace.HasValue)
                 throw new InvalidOperationException("Elegí si querés conservar las construcciones de la zona.");
-            if (review.SameMap != null && replace != true) return review.SameMap;
+            bool repair = replace != true && !package.CustomWorld && package.SectionKey == null;
+            if (review.SameMap != null && replace != true && !repair) return review.SameMap;
             if (package.SectionKey != null && replace == true)
                 throw new InvalidOperationException("Partial expansions can only be added without replacing existing builds.");
             var remove = replace == true ? review.Existing : null;
@@ -395,7 +396,9 @@ namespace SlimeCorralSpawn.AreaMaps
                 Origin = Array(origin), Size = package.Size, InstalledUtc = DateTime.UtcNow,
             };
             var data = Clone(package.Pieces);
-            Translate(data, origin, zone.Id);
+            if (repair && review.SameMap != null) zone = review.SameMap;
+            Translate(data, repair && review.SameMap != null ? Point(zone.Origin) : origin, zone.Id);
+            if (repair) remove = AreaSelection.Repair(ModDataManager.GetCurrentData(), data, review.SameMap?.Id);
             ModDataManager.CommitArea(data, zone, remove);
             if (remove != null) RemoveFromWorld(remove);
 
@@ -466,13 +469,14 @@ namespace SlimeCorralSpawn.AreaMaps
                 throw new InvalidOperationException("Este mapa no tiene las dos esquinas guardadas. Marcá de nuevo las esquinas para capturarlo.");
             string name = NextRevisionName(source.Name);
             var package = Capture(box, origin, name);
+            package.Districts=MapDistrict.Fresh(installed?.Districts??source.Districts);
+            package.Weather=(installed?.Weather??source.Weather)?.Snapshot();
             if(!source.CustomWorld && (installed?.Story??source.Story) is {} story)
                 package.Story=story.Publish(package.Id,name,string.IsNullOrWhiteSpace(source.Author)?"Sin firma":source.Author,source.Description,false);
             if(source.CustomWorld){
                 package.CustomWorld=true;
                 package.Story=installed?.Story?.Snapshot()??WorldStory.From(source);
                 package.WorldSky=installed?.WorldSky??source.WorldSky;
-                package.Districts=MapDistrict.Fresh(installed==null?source.Districts:installed.Districts);
                 package.WorldNightSky=installed?.WorldNightSky??source.WorldNightSky;
                 package.WorldSea=installed?.WorldSea??source.WorldSea;
                 package.CloudTint=installed?.CloudTint??source.CloudTint;

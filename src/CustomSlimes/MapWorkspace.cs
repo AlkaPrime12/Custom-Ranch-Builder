@@ -82,11 +82,13 @@ namespace SlimeCorralSpawn.CustomSlimes
             string caption=n==0?T("La zona está libre.","The area is empty."):
                 T($"Hay {n} elementos en el área a distintas alturas. Reemplazar también quita trazos y polígonos completos que entran en la zona.",
                   $"There are {n} items at different heights in this area. Replacing them also removes entire strokes and polygons that enter the area.");
+            if(n>0 && !_review.Package.CustomWorld)caption=T("Conservar repone los modelos que coinciden exactamente en tipo y posición. Reemplazar borra toda la zona.",
+                "Keep restores matching models at identical positions. Replace clears the whole area.");
             Text(caption,0,-29,947,153,23);
             if(n==0)Button(T("Instalar","Install"),0,-193,603,70,()=>InstallMap(null));
             else
             {
-                Button(_review.SameMap!=null?T("Conservar instalación","Keep installation"):T("Instalar sin borrar","Keep and install"),-276,-193,515,70,()=>InstallMap(false));
+                Button(_review.SameMap!=null?T("Reparar y conservar","Repair and keep builds"):T("Instalar sin borrar","Keep and install"),-276,-193,515,70,()=>InstallMap(false));
                 Button(T($"Quitar {n} e instalar",$"Remove {n} and install"),276,-193,515,70,()=>InstallMap(true),true);
             }
             Button(T("Cancelar","Cancel"),0,-310,405,58,()=>MapList(),true);
@@ -143,6 +145,10 @@ namespace SlimeCorralSpawn.CustomSlimes
                 Button("<",-496,-148,84,53,()=>{_zoneIndex=(_zoneIndex+zones.Count-1)%zones.Count;_confirm=null;Render(Page.Tools);},true);
                 Button(">",496,-148,84,53,()=>{_zoneIndex=(_zoneIndex+1)%zones.Count;_confirm=null;Render(Page.Tools);},true);
                 Text($"{_zoneIndex+1} / {zones.Count}    {z.Name}   ({z.Origin[0]:0}, {z.Origin[2]:0})",0,-148,875,61,22);
+                if(!GuestSession && !z.Published){
+                    Button(T("Editar mapa","Edit map"),-408,-293,250,46,()=>EditMap(z),true);
+                    AreaActions(z,-293);
+                }
                 void Remove(bool builds)
                 {
                     var key=z.Id+(builds?"-parts":"-zone");

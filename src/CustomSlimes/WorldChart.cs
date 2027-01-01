@@ -24,6 +24,7 @@ namespace SlimeCorralSpawn.CustomSlimes
         {
             internal string Source {get;init;}=null;
             internal bool Fine {get;init;}=false;
+            internal bool EditorPreview {get;init;}=false;
             internal bool Native {get;init;}=false;
             internal int[] Pattern {get;init;}=null;
             internal int Glow {get;init;}=0;

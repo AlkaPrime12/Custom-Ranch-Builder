@@ -14,6 +14,27 @@ namespace SlimeCorralSpawn.CustomSlimes
     internal static class MapNodes
     {
         static GameObject shell,preview;
+        static Sprite hologramIcon;
+        static Mesh hologramMesh;
+        static Material[] hologramMaterials;
+        static void ReadHologram(GameObject source){
+            if(!source)return;
+            var sprite=source.GetComponentInChildren<SpriteRenderer>(true);
+            var ui=source.GetComponentInChildren<UnityEngine.UI.Image>(true);
+            hologramIcon=sprite && sprite.sprite?sprite.sprite:ui?ui.sprite:null;
+            if(hologramIcon)return;
+            foreach(var mesh in source.GetComponentsInChildren<MeshFilter>(true)){
+                var renderer=mesh.GetComponent<MeshRenderer>();
+                if(!mesh.sharedMesh || !renderer || !renderer.sharedMaterial || mesh.sharedMesh.bounds.size.sqrMagnitude<.0001f)continue;
+                hologramMesh=mesh.sharedMesh;hologramMaterials=renderer.sharedMaterials;
+                break;
+            }
+        }
+        static void FaceCamera(GameObject node){
+            var badge=node.transform.Find("CRB.Unlock");
+            var camera=ModEntry.GetMainCamera();
+            if(badge && camera)badge.rotation=camera.transform.rotation;
+        }
         static readonly Dictionary<Vector3,GameObject> active=new();
         static AreaZoneSaveEntry target;
         static string slot;
@@ -27,10 +48,12 @@ namespace SlimeCorralSpawn.CustomSlimes
 
         static GameObject Model(){
             if(!shell && Time.unscaledTime>=lookupAfter){
+                hologramIcon=null;hologramMesh=null;hologramMaterials=null;
                 lookupAfter=Time.unscaledTime+5;
                 foreach(var node in Resources.FindObjectsOfTypeAll<Node>()){
                     if(!node)continue;
-                    shell=MissionStations.Visual(node.transform,true);
+                    ReadHologram(node._hologram);
+                    shell=MissionStations.VisualExcept(node.transform,true,(hologramIcon || hologramMesh) && node._hologram?node._hologram.transform:null);
                     if(shell)break;
                 }
             }
@@ -46,11 +69,25 @@ namespace SlimeCorralSpawn.CustomSlimes
                     part.GetComponent<Renderer>().material.color=i==2?Color.cyan:new Color(.25f,.27f,.48f);
                 }
             }
+            if(hologramIcon || hologramMesh){
+                var badge=new GameObject("CRB.Unlock");
+                badge.transform.SetParent(root.transform,false);
+                badge.transform.localPosition=Vector3.up*2.95f;
+                if(hologramIcon){
+                    badge.AddComponent<SpriteRenderer>().sprite=hologramIcon;
+                    badge.transform.localScale=Vector3.one*(1.05f/Math.Max(.01f,hologramIcon.bounds.size.y));
+                }else{
+                    badge.AddComponent<MeshFilter>().sharedMesh=hologramMesh;
+                    badge.AddComponent<MeshRenderer>().sharedMaterials=hologramMaterials;
+                    badge.transform.localScale=Vector3.one*(1.1f/hologramMesh.bounds.size.magnitude);
+                }
+                FaceCamera(root);
+            }
             return root;
         }
 
-        internal static void Begin(AreaZoneSaveEntry z){
-            if(ModDataManager.IsGuest || Multiplayer.IsClient || z.Published)return;
+        internal static void Begin(AreaZoneSaveEntry z,Vector3 focus){
+            if(ModDataManager.IsGuest || Multiplayer.IsClient || z.Published || !MissionRegions.Zones.Contains(z))return;
             slot=ModDataManager.CurrentSlotId;target=z;armed=false;
             try{
                 preview=Model();
@@ -58,9 +95,11 @@ namespace SlimeCorralSpawn.CustomSlimes
                 SceneBuilderTool.StartSceneTool();
                 if(!SceneBuilderTool.IsFreeCamActive)SceneBuilderTool.ToggleFreeCam();
                 if(!SceneBuilderTool.IsFreeCamActive){Finish(null);return;}
-                SceneBuilderTool.ToggleCursorUnlock();
-                if(OceanWorlds.Environment!=z)Gadgets.GadgetEditor.FocusMapNode(Origin(z)+Vector3.up*9);
-                PlacedCellStreamer.PreloadAround(Origin(z),140,false);
+                if(SceneBuilderTool.CursorUnlocked)SceneBuilderTool.ToggleCursorUnlock();
+                if(Physics.Raycast(focus+Vector3.up*320,Vector3.down,out var floor,650,~0,QueryTriggerInteraction.Ignore))
+                    focus.y=floor.point.y;
+                Gadgets.GadgetEditor.FocusMapNode(focus);
+                PlacedCellStreamer.PreloadAround(focus,140,false);
             }catch{Finish(null);throw;}
         }
         static void Finish(float[] point){
@@ -82,10 +121,10 @@ namespace SlimeCorralSpawn.CustomSlimes
                 var cam=ModEntry.GetMainCamera();
                 if(!cam)return;
                 bool ok=Physics.Raycast(cam.transform.position,cam.transform.forward,out var hit,90,~0,QueryTriggerInteraction.Ignore)
-                    && hit.normal.y>.55f && OceanWorlds.Contains(target,hit.point.x,hit.point.z)
-                    && Math.Abs(hit.point.y-target.Origin[1])<360;
+                    && hit.normal.y>.55f && (target.CustomWorld?OceanWorlds.Contains(target,hit.point.x,hit.point.z):MissionRegions.Contains(target,hit.point))
+                    && (hit.point-Origin(target)) is var delta && Math.Abs(delta.x)<360 && Math.Abs(delta.y)<360 && Math.Abs(delta.z)<360;
                 preview.SetActive(ok);
-                if(ok)preview.transform.position=hit.point;
+                if(ok){preview.transform.position=hit.point;FaceCamera(preview);}
                 SceneBuilderTool.SetNotice(ok?Loc.Native("Clic para colocar · Esc para volver","Click to place · Esc to return"):
                     Loc.Native("Apuntá al suelo · Esc para volver","Aim at the ground · Esc to return"));
                 if(!InputHelper.GetMouseButton(0) && !GamepadHelper.Held(GamepadHelper.Btn.South))armed=true;
@@ -107,7 +146,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             }
             if(Time.unscaledTime<next)return;
             next=Time.unscaledTime+.35f;near=null;
-            var z=OceanWorlds.Environment;
+            var z=MissionRegions.Here;
             if(z?.Districts is not {Count:>0} || OceanWorlds.PlayerPosition is not Vector3 p){
                 if(active.Count!=0)Reset();
                 return;
@@ -117,9 +156,11 @@ namespace SlimeCorralSpawn.CustomSlimes
                 if(d.Node==null || !d.Hidden || d.Revealed)continue;
                 var at=Position(z,d.Node);
                 if(!keys.Add(at))continue;
-                if(!active.TryGetValue(at,out var obj)||!obj){
+                if(!active.TryGetValue(at,out var obj)||!obj||!shell && Time.unscaledTime>=lookupAfter){
+                    if(obj)Object.Destroy(obj);
                     obj=active[at]=Model();obj.transform.position=at;
                 }
+                FaceCamera(obj);
                 if((p-at).sqrMagnitude<=12)near=at;
             }
             foreach(var key in active.Keys.ToArray())if(!keys.Contains(key)){
@@ -133,13 +174,14 @@ namespace SlimeCorralSpawn.CustomSlimes
         }
         static void Reveal(Vector3 player){
             if(ModDataManager.IsGuest || Multiplayer.IsClient || !ModDataManager.HasLoadedSlot())return;
-            var z=OceanWorlds.Current(player);
+            var z=MissionRegions.At(player);
             if(z==null)return;
             var nearest=z.Districts.Where(d=>d.Hidden && !d.Revealed && d.Node!=null)
                 .OrderBy(d=>(Position(z,d.Node)-player).sqrMagnitude).FirstOrDefault();
             if(nearest==null || !((Position(z,nearest.Node)-player).sqrMagnitude<=16))return;
             foreach(var d in z.Districts)if(d.Node!=null && d.Node.SequenceEqual(nearest.Node))d.Revealed=true;
             ModDataManager.ForceSave();
+            RanchNetwork.Changed();WorldMapLayer.Dirty();next=0;
         }
     }
 }

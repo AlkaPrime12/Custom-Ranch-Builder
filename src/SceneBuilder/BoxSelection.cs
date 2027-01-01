@@ -22,7 +22,7 @@ namespace SlimeCorralSpawn.SceneBuilder
         internal static bool Pending(bool fromMenu){
             if(!held)return false;
             if(menu!=fromMenu)return false;
-            if(Time.frameCount-frame>1 || !Application.isFocused ||
+            if(!Application.isFocused || (Time.frameCount!=frame && InputHelper.GetMouseButtonDown(0)) ||
                SaveData.RanchNetwork.ReadOnly || GamepadHelper.ChatBusy)held=false;
             return held;
         }
@@ -51,20 +51,24 @@ namespace SlimeCorralSpawn.SceneBuilder
             }
             var ids=new List<string>();
             var min=Vector2.Min(origin,point);var max=Vector2.Max(origin,point);
+            var view=cam.worldToCameraMatrix;
+            var matrix=cam.projectionMatrix*view;
+            var rect=cam.pixelRect;
             float near=cam.nearClipPlane,far=cam.farClipPlane;
             bool Inside(Vector3 center){
-                var p=cam.WorldToScreenPoint(center);
-                return p.z>=near && p.z<=far && p.x>=min.x && p.x<=max.x && p.y>=min.y && p.y<=max.y;
+                float depth=-(view.m20*center.x+view.m21*center.y+view.m22*center.z+view.m23);
+                if(depth<near || depth>far)return false;
+                var clip=matrix*new Vector4(center.x,center.y,center.z,1);
+                if(clip.w<=0)return false;
+                float x=rect.x+(1+clip.x/clip.w)*rect.width*.5f;
+                float y=rect.y+(1+clip.y/clip.w)*rect.height*.5f;
+                return x>=min.x && x<=max.x && y>=min.y && y<=max.y;
             }
             for(int i=0;i<PlacedSceneRenderBudget.ResidentCount;i++){
                 var model=PlacedSceneRenderBudget.ResidentAt(i);
-                if(PlacedSceneRenderBudget.SelectionBounds(i,out var box) && OceanWorlds.Allows(model.Position) &&
-                    Inside(box.center))ids.Add(model.UniqueId);
+                if(PlacedSceneRenderBudget.SelectionBounds(i,out var box) && Inside(box.center) && OceanWorlds.Allows(model.Position))ids.Add(model.UniqueId);
             }
-            foreach(var pair in UI.StructureManager.GetPlaced()){
-                if(UI.StructureManager.TryGetPlacement(pair.Key,out var pos,out _,out _,out var go) &&
-                    go && go.activeInHierarchy && OceanWorlds.Allows(pos) && Inside(pos))ids.Add(pair.Key);
-            }
+            UI.StructureManager.CollectVisible(ids,Inside);
             if(menu){if(ids.Count>0)RanchScreen.Leave(()=>SceneBuilderTool.BeginBoxSelection(ids,extend));}
             else SceneBuilderTool.BeginBoxSelection(ids,extend);
         }

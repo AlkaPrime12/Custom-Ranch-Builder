@@ -62,12 +62,14 @@ namespace SlimeCorralSpawn.CustomSlimes
             if(mapEdit!=null){
                 if(!CanEditMap())return;
                 mapEdit.Weather=profile;
+            }else if(!OceanWorlds.InWorld && MissionRegions.Here is {VanillaMissions:false,Weather:not null} region){
+                region.Weather=profile;
             }else if(OceanWorlds.InWorld){
                 if(!OceanWorlds.CanAuthor)return;
                 OceanWorlds.Environment.Weather=profile;
             }else data.RanchWeather=profile;
             ModDataManager.ForceSave();
-            if(mapEdit==null || mapEdit==OceanWorlds.Environment)WorldWeather.Refresh();
+            if(mapEdit==null || mapEdit==MissionRegions.Here)WorldWeather.Refresh();
             Render(Page.Weather);
             if(action==WeatherAction.Save)_status.text=T("Guardado","Saved")+"  /  "+_picked.Label;
         }

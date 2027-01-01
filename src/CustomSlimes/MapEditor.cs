@@ -31,13 +31,28 @@ namespace SlimeCorralSpawn.CustomSlimes
         internal static AreaZoneSaveEntry MapTarget=>RanchNavigation.Active && _page==Page.MapEdit && CanEditMap()?mapEdit:null;
         static float editSpan;
         static int districtIndex,districtPage;
-        static bool tracing;
+        static bool tracing,pickingNode;
         static MapDistrict draftZone;
         static readonly List<float[]> outline=new();
-        static bool CanEditMap()=>editSlot==ModDataManager.CurrentSlotId && mapEdit is {Published:false,CustomWorld:true} &&
+        static bool CanEditMap()=>editSlot==ModDataManager.CurrentSlotId && mapEdit is {Published:false,VanillaMissions:false} &&
             !ModDataManager.IsGuest && !Starlight.Networking.Multiplayer.IsClient &&
             ModDataManager.GetCurrentData()?.AreaZones?.Contains(mapEdit)==true;
+        static void OpenNodePicker(AreaZoneSaveEntry z){
+            EditMap(z);
+            if(!CanEditMap())return;
+            pickingNode=true;
+            if(z.Districts.Count==0)tracing=true;
+            Render(Page.MapEdit);
+        }
+        static void PlaceNode(){
+            if(!CanEditMap() || draftZone==null)return;
+            pickingNode=false;
+            var focus=draftZone.Points;
+            var at=MissionRegions.Origin(mapEdit)+new Vector3(focus.Average(p=>p[0]),0,focus.Average(p=>p[1]));
+            Leave(()=>MapNodes.Begin(mapEdit,at));
+        }
         static void EditMap(AreaZoneSaveEntry target){
+            pickingNode=false;
             editSlot=ModDataManager.CurrentSlotId;mapEdit=target;
             tracing=false;districtPage=0;outline.Clear();newNodes.Clear();
             if(!CanEditMap())return;
@@ -45,20 +60,37 @@ namespace SlimeCorralSpawn.CustomSlimes
             Render(Page.MapEdit);
         }
 
+        static void AreaActions(AreaZoneSaveEntry z,int y){
+            void Journal(bool stations){
+                MissionRegions.Editing=z;
+                if(stations){journalZone=z.Id;ShowLetter(LetterPage.Stations);}
+                else OpenJournal();
+            }
+            Button(T("Misiones","Missions"),-136,y,250,46,()=>Journal(false),true);
+            Button("Intercom",136,y,250,46,()=>Journal(true),true);
+            Button(T("Cápsulas","Pods"),408,y,250,46,()=>OpenAreaPods(z),true);
+        }
         static void MapEditor(){
             if(!CanEditMap())return;
             var zones=mapEdit.Districts;
+            if(!tracing && !pickingNode){
+                Button(T("+ Nodo de mapa","+ Map node"),-408,-403,250,46,()=>OpenNodePicker(mapEdit),true);
+                AreaActions(mapEdit,-403);
+            }
             var area=Box(-193,-21,680,680,UIColor.Accent,4);
-            area.color=SlimeLibrary.ColorOf(mapEdit.WorldSea==0?0x187693:mapEdit.WorldSea);
+            area.color=Color.Lerp(new Color(.04f,.25f,.36f),SlimeLibrary.ColorOf(mapEdit.WorldSea==0?0x187693:mapEdit.WorldSea),.32f);
             editChart=area.rectTransform;
             var map=WorldMapLayer.Preview(mapEdit,out float span);
             editTexture=map;
-            editSpan=Math.Max(720,span);
+            editSpan=Math.Max(48,span);
+            foreach(var d in zones)foreach(var v in d.Points)
+                editSpan=Math.Max(editSpan,2*Math.Max(Math.Abs(v[0]),Math.Abs(v[1]))+10);
+            foreach(var v in outline)editSpan=Math.Max(editSpan,2*Math.Max(Math.Abs(v[0]),Math.Abs(v[1])));
             if(map!=null){
                 var child=WorldMapLayer.MapChild("CRB.MapPreview",editChart);
                 var view=child.gameObject.AddComponent<RawImage>();view.raycastTarget=false;view.texture=map;
-                float size=span/editSpan;
-                child.anchorMin=Vector2.one*((1-size)*.5f);child.anchorMax=Vector2.one*((1+size)*.5f);
+                var size=mapEdit.CustomWorld?Vector2.one*span:new Vector2(Math.Max(32,mapEdit.Size[0]+48),Math.Max(32,mapEdit.Size[2]+48));
+                child.anchorMin=(Vector2.one-size/editSpan)*.5f;child.anchorMax=(Vector2.one+size/editSpan)*.5f;
                 child.offsetMin=child.offsetMax=Vector2.zero;
             }else{
                 for(int i=-3;i<=3;i++){
@@ -79,7 +111,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             }
             foreach(var zone in zones)Trace(zone.Points,SlimeLibrary.ColorOf(zone.Tint),false);
             Trace(outline,new Color(1,.86f,.26f),true);
-            Text(mapEdit.Name,355,297,364,63,24);
+            Text(pickingNode?T("Elegí zona para el nodo","Choose node area"):mapEdit.Name,355,297,364,63,24).richText=false;
             Button(T("Clima","Weather"),355,210,358,64,OpenWeather,true);
             Button(T("Seleccionar zonas","Select zones"),355,131,358,63,()=>{
                 if(zones.Count>=32)return;
@@ -96,7 +128,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                 for(int i=0;i<5 && districtPage*5+i<zones.Count;i++){
                     int k=districtPage*5+i;
                     Button(zones[k].Name,355,49-i*73,354,60,()=>{
-                        draftZone=zones[k] with{};districtIndex=k;newNodes.Clear();Render(Page.District);
+                        draftZone=zones[k] with{};districtIndex=k;newNodes.Clear();if(pickingNode)PlaceNode();else Render(Page.District);
                     },true);
                 }
                 if(pages>1){
@@ -113,7 +145,7 @@ namespace SlimeCorralSpawn.CustomSlimes
         static void FinishOutline(){
             if(outline.Count<3)return;
             districtIndex=-1;newNodes.Clear();draftZone=new MapDistrict{Points=outline.ToArray(),Name=""};
-            tracing=false;outline.Clear();Render(Page.District);
+            tracing=false;outline.Clear();if(pickingNode)PlaceNode();else Render(Page.District);
         }
         static void MapEditorInput(){
             if(!editChart || !CanEditMap())return;
@@ -140,9 +172,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             Button(T("Ocultar con nubes","Hide under clouds")+"   "+Loc.T(draftZone.Hidden?"on_label":"off_label"),-277,207,527,64,()=>{
                 draftZone=draftZone with{Hidden=!draftZone.Hidden};Render(Page.District);
             },!draftZone.Hidden);
-            Button(T("+ Nodo de mapa","+ Map node"),278,207,524,64,()=>{
-                if(CanEditMap())Leave(()=>MapNodes.Begin(mapEdit));
-            });
+            Button(T("+ Nodo de mapa","+ Map node"),278,207,524,64,PlaceNode);
             var nodes=zones.Select(d=>d.Node).Concat(newNodes).Where(p=>p!=null).DistinctBy(p=>(p[0],p[1],p[2])).ToList();
             int chosen=nodes.FindIndex(p=>p.SequenceEqual(draftZone.Node??Array.Empty<float>()));
             void CycleNode(int step){
@@ -175,7 +205,10 @@ namespace SlimeCorralSpawn.CustomSlimes
                 Button("",x,-103,123,63,()=>{draftZone=draftZone with{Tint=tint};Render(Page.District);},draftZone.Tint!=tint);
                 Box(x,-103,99,40,UIColor.Accent,10).color=SlimeLibrary.ColorOf(tint);
             }
-            _status=Text("",0,-192,1060,75,19);
+            Button(T("Nombre sobre el mapa","Name on map")+"   "+Loc.T(draftZone.HideLabel?"off_label":"on_label"),-265,-196,528,58,()=>{
+                draftZone=draftZone with{HideLabel=!draftZone.HideLabel};Render(Page.District);
+            },draftZone.HideLabel);
+            _status=Text("",275,-196,520,88,17);
             Button(T("Guardar","Save"),268,-298,512,68,()=>{
                 if(!CanEditMap())return;
                 bool unlocked=draftZone.Node!=null && zones.Any(d=>d.Revealed && d.Node!=null && d.Node.SequenceEqual(draftZone.Node));
@@ -185,7 +218,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                 }
                 if(districtIndex<0 && zones.Count<32)zones.Add(value);
                 else if(districtIndex>=0 && districtIndex<zones.Count)zones[districtIndex]=value;
-                newNodes.Clear();ModDataManager.ForceSave();Render(Page.MapEdit);
+                newNodes.Clear();ModDataManager.ForceSave();RanchNetwork.Changed();WorldMapLayer.Dirty();Render(Page.MapEdit);
             });
             Button(T("Cancelar","Cancel"),-268,-298,512,68,()=>Render(Page.MapEdit),true);
         }
@@ -202,18 +235,23 @@ namespace SlimeCorralSpawn.CustomSlimes
     {
         internal static RectTransform MapChild(string name,RectTransform parent)=>Child(name,parent);
         internal static void RequestPreview(AreaZoneSaveEntry z){
-            if(!HasChart(z))requestedRevision=-1;
+            if(!ready.TryGetValue(CacheId(z),out var parts) || parts.Count==0){ready.Remove(CacheId(z));requestedRevision=-1;prepareAt=0;}
         }
         internal static Texture2D Preview(AreaZoneSaveEntry z,out float span){
-            string id=CacheId(z);span=720;
-            if(ready.TryGetValue(id,out var parts))span=LandSpan(parts);
-            if(charts.TryGetValue(TextureKey(id,span,span),out var chart))return chart.tex;
-            foreach(var pair in charts){
-                if(!pair.Key.StartsWith(id+"/",StringComparison.Ordinal))continue;
-                if(float.TryParse(pair.Key.Split('/')[^1],System.Globalization.NumberStyles.Float,
-                    System.Globalization.CultureInfo.InvariantCulture,out var size))span=size;
-                return pair.Value.tex;
+            string id=CacheId(z);
+            float w=z.CustomWorld?Math.Max(48,z.Size[0]):Math.Max(32,z.Size[0]+48);
+            float h=z.CustomWorld?w:Math.Max(32,z.Size[2]+48);
+            if(ready.TryGetValue(id,out var parts) && parts.Count>0){
+                if(z.CustomWorld)w=h=LandSpan(parts);
+                span=Math.Max(w,h);
+                int hash=Signature(parts);
+                string key=TextureKey(id+"/edit",w,h);
+                if(charts.TryGetValue(key,out var chart) && chart.hash==hash && chart.tex)return chart.tex;
+                var task=Bake(id+"/edit",parts,w,h,!z.CustomWorld,hash);
+                if(task.IsCompletedSuccessfully)return Upload(key,task,hash,z.CustomWorld?WorldChart.N:WorldChart.SheetSize(id));
+                if(charts.TryGetValue(TextureKey(id,w,h),out var old) && old.hash==hash && old.tex)return old.tex;
             }
+            span=Math.Max(w,h);
             return null;
         }
     }

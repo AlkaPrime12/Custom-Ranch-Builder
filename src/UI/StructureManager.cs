@@ -933,6 +933,16 @@ namespace SlimeCorralSpawn.UI
         }
 
         /// <summary>(UniqueId, NombreLindo) de cada estructura colocada — para el editor del panel.</summary>
+        internal static void CollectVisible(List<string> ids, System.Func<Vector3,bool> inside)
+        {
+            foreach(var pair in _placed)
+            {
+                var p=pair.Value;
+                if(inside(p.Position) && p.LinkedObject && p.LinkedObject.activeInHierarchy &&
+                    CustomSlimes.OceanWorlds.Allows(p.Position))ids.Add(pair.Key);
+            }
+        }
+
         public static List<KeyValuePair<string, string>> GetPlaced()
         {
             var list = new List<KeyValuePair<string, string>>();
@@ -1310,11 +1320,13 @@ namespace SlimeCorralSpawn.UI
             if (string.IsNullOrEmpty(uid) || !_placed.TryGetValue(uid, out var data)) return false;
             data.Position = position; data.Rotation = rotation;
             data.Scale = (Math.Abs(scale.x) + Math.Abs(scale.y) + Math.Abs(scale.z)) / 3f;
-            data.ScaleXYZ = new[] { scale.x, scale.y, scale.z };
+            bool resized = data.ScaleXYZ is not {Length:3} s || s[0]!=scale.x || s[1]!=scale.y || s[2]!=scale.z;
+            if(resized)data.ScaleXYZ = new[] { scale.x, scale.y, scale.z };
             if (data.LinkedObject != null)
             {
                 var t = data.LinkedObject.transform;
-                t.position = position; t.rotation = rotation; t.localScale = scale;
+                t.SetPositionAndRotation(position,rotation);
+                if(resized)t.localScale = scale;
                 if (data.Floor && pendingFloors.Add(data)) movedFloors.Enqueue(data);
             }
             Persist(data, defer: true);

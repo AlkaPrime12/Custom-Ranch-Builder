@@ -12,6 +12,14 @@ namespace SlimeCorralSpawn.SaveData
         public string Icon {get;init;}="";
         public int Tint {get;init;}=0xffffff;
         public bool Hidden {get;init;}
+        public bool HideLabel {get;init;}
+        internal bool ShowLabel(float x,float z){
+            if(HideLabel || Hidden && !Revealed || Inside(x,z))return false;
+            double twiceArea=0;
+            for(int i=0,j=Points.Length-1;i<Points.Length;j=i++)
+                twiceArea+=(double)Points[j][0]*Points[i][1]-(double)Points[j][1]*Points[i][0];
+            return Math.Abs(twiceArea)>=800;
+        }
         public float[] Node {get;init;}
         public bool Revealed {get;set;}
         internal bool Inside(float x,float z){
@@ -32,6 +40,18 @@ namespace SlimeCorralSpawn.SaveData
                 area+=a[0]*b[1]-a[1]*b[0];
             }
             return Math.Abs(area)>1;
+        }
+        internal static bool Same(List<MapDistrict> a,List<MapDistrict> b){
+            if(ReferenceEquals(a,b))return true;
+            if(a==null || b==null || a.Count!=b.Count)return false;
+            for(int i=0;i<a.Count;i++){
+                var x=a[i];var y=b[i];
+                if(x.Name!=y.Name || x.Icon!=y.Icon || x.Tint!=y.Tint || x.Hidden!=y.Hidden ||
+                    x.HideLabel!=y.HideLabel || x.Revealed!=y.Revealed || !x.Node.AsSpan().SequenceEqual(y.Node) ||
+                    x.Points.Length!=y.Points.Length)return false;
+                for(int j=0;j<x.Points.Length;j++)if(!x.Points[j].AsSpan().SequenceEqual(y.Points[j]))return false;
+            }
+            return true;
         }
         internal static void Validate(List<MapDistrict> districts){
             if(districts==null || districts.Count>32 || districts.Any(d=>d?.Valid()!=true))

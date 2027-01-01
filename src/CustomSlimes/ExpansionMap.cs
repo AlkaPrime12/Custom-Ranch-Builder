@@ -15,7 +15,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             internal string key,id;
             internal int signature;
             internal RawImage image;
-            internal Texture2D texture;
+            internal Texture2D texture,fog;
             internal Task<Color32[]> pixels;
             internal SurveyQueue jobs;
             internal List<WorldChart.Footprint> pieces;
@@ -111,6 +111,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             ranchPlots.Clear();
             foreach(var layer in expansions){
                 if(layer.image!=null)Object.Destroy(layer.image.gameObject);
+                if(layer.fog)Object.Destroy(layer.fog);
             }
             expansions.Clear();
             expansionMap=null;
@@ -146,7 +147,8 @@ namespace SlimeCorralSpawn.CustomSlimes
                     raw.raycastTarget=false;raw.enabled=false;
                     string key=TextureKey(CacheId(z),w,h);
                     RestoreChart(key,raw);
-                    expansions.Add(new ExpansionLayer{id=CacheId(z),key=key,texture=raw.texture?.TryCast<Texture2D>(),image=raw,jobs=jobs,pieces=pieces,width=w,height=h});
+                    var fog=ExpansionDistricts(z,rect,w,h,raw.uvRect.width,raw.uvRect.height);
+                    expansions.Add(new ExpansionLayer{fog=fog,id=CacheId(z),key=key,texture=raw.texture?.TryCast<Texture2D>(),image=raw,jobs=jobs,pieces=pieces,width=w,height=h});
                     if(ModDiagnostics.Enabled)ModEntry.LogInfo("[WorldMap] "+z.Name+" · "+pieces.Count+" formas en el mapa base");
                 }
             }

@@ -61,7 +61,11 @@ namespace SlimeCorralSpawn.CustomSlimes
                     string previous=PathFor(FormattableString.Invariant($"v12|{first.Source}|{w:R}|{h:R}|{n}|{first.Sea:R}"))+".layer";
                     string v13=PathFor(FormattableString.Invariant($"v13|{first.Source}|{w:R}|{h:R}|{n}|{first.Sea:R}"))+".layer";
                     string v14=PathFor(FormattableString.Invariant($"v14|{first.Source}|{w:R}|{h:R}|{n}|{first.Sea:R}"))+".layer";
-                    return ReadSheet(v14,n*n,true,out _)??ReadSheet(v13,n*n,true,out _)??ReadSheet(previous,n*n,true,out _)??ReadSheet(legacy,n*n,true,out _)??result;
+                    var cached=ReadSheet(v14,n*n,true,out _)??ReadSheet(v13,n*n,true,out _)??ReadSheet(previous,n*n,true,out _)??ReadSheet(legacy,n*n,true,out _);
+                    if(cached!=null)return cached;
+                    // Never persist an estimate as a surveyed mesh.
+                    if(first.EditorPreview)project(first,result);
+                    return result;
                 }
                 foreach(var p in group)if(p.Indices!=null)project(p,result);
                 FinishProjection(group,result,n,w,h);

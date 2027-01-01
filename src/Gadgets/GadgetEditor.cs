@@ -117,8 +117,6 @@ namespace SlimeCorralSpawn.Gadgets
                 {
                     if (_editing != null) StopEdit();
                     if (_freeCam && !ExternalFreeCamOwned) ExitFreeCam();
-                    if (!UI.PlotsMenuUI.IsVisible && GadgetPlacementHelper.IsPlacingGadget())
-                        GadgetPlacementHelper.OnPlacementEnded();
                     return;
                 }
 
@@ -343,7 +341,8 @@ namespace SlimeCorralSpawn.Gadgets
 
         internal static void FocusMapNode(Vector3 at){
             if(!ExternalFreeCamOwned || !_freeCam)return;
-            _flyPos=at;_flyPitch=38;
+            _flyPitch=52;_flyPos=at-Quaternion.Euler(_flyPitch,_flyYaw,0)*Vector3.forward*22f;
+            ApplyFlyPos();
         }
         internal static void BeginExternalFreeCam()
         {

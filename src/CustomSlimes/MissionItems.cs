@@ -10,7 +10,10 @@ namespace SlimeCorralSpawn.CustomSlimes
     internal static class MissionItems
     {
         internal sealed record Choice(string Id,string Name,Sprite Icon,int Filter);
+        static IdentifiableType[] prismSource;
+        static readonly Dictionary<string,IdentifiableType> prismItems=new(StringComparer.Ordinal);
         internal static IdentifiableType Resolve(string key){
+            if(string.IsNullOrEmpty(key))return null;
             var lookup=GameContext.Instance?.LookupDirector;
             if(lookup!=null && lookup.TryFindIdentifiableTypeByReferenceId(key,out var type) && type!=null)return type;
             foreach(var id in SlimeLibrary.Designs.Keys){
@@ -19,7 +22,16 @@ namespace SlimeCorralSpawn.CustomSlimes
                 var slime=SlimeLibrary.Find(id);
                 if(slime!=null && slime.ReferenceId==key)return slime;
             }
-            return null;
+            // Other Prism expansions can register a reward before the native lookup refreshes.
+            var items=RanchItems.All();
+            if(!ReferenceEquals(prismSource,items)){
+                prismItems.Clear();
+                foreach(var item in items)
+                    if(item && !string.IsNullOrEmpty(item.ReferenceId) && SaveRegistry.IsRegistered(item))
+                        prismItems.TryAdd(item.ReferenceId,item);
+                prismSource=items;
+            }
+            return prismItems.TryGetValue(key,out var match) && match?match:null;
         }
         internal static Sprite Icon(IdentifiableType type){
             if(type==null)return null;
@@ -65,7 +77,7 @@ namespace SlimeCorralSpawn.CustomSlimes
         }
         private static readonly Dictionary<string,RancherDefinition> speakers=new();
         private static float nextSpeakerScan;
-        internal static void ClearSpeakers(){speakers.Clear();nextSpeakerScan=0;}
+        internal static void ClearSpeakers(){prismItems.Clear();prismSource=null;speakers.Clear();nextSpeakerScan=0;}
         private static void LoadSpeakers(){
             if(Time.realtimeSinceStartup<nextSpeakerScan)return;
             nextSpeakerScan=Time.realtimeSinceStartup+5f;

@@ -125,12 +125,17 @@ namespace SlimeCorralSpawn.CustomSlimes
             if(!toneOpen)return;
             if(RanchNetwork.ReadOnly || change==default && colors==null){_menu.Close();return;}
             var changes=new List<(string uid,string before,string after,int oldTint,int newTint)>();
+            var styles=new Dictionary<(string finish,ToneShift shift,int palette),string>();
             foreach(var edit in tones){
                 var model=SceneBuilderManager.FindPlacedInternal(edit.Id);
                 if(model==null||model.Finish!=edit.Finish)continue;
-                var shifted=SceneFinish.Shifted(edit.Finish,edit.Base.Plus(change));
                 int tint=colors?[edit.Role]??edit.Original;
-                if(colors!=null)shifted=SceneFinish.Recolored(shifted,tint);
+                var key=(edit.Finish,edit.Base.Plus(change),colors==null?-1:tint);
+                if(!styles.TryGetValue(key,out var shifted)){
+                    shifted=SceneFinish.Shifted(edit.Finish,key.Item2);
+                    if(colors!=null)shifted=SceneFinish.Recolored(shifted,tint);
+                    styles.Add(key,shifted);
+                }
                 if(model.TintRgb==edit.Original && (shifted!=edit.Finish || tint!=edit.Original))
                     changes.Add((edit.Id,edit.Finish,shifted,edit.Original,tint));
             }

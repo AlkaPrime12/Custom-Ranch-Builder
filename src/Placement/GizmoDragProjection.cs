@@ -216,9 +216,9 @@ namespace SlimeCorralSpawn.Placement
                 if (!rotate)
                 {
                     if (!ProjectArrow(camera, center, axis, radius, out var from, out var to)) continue;
-                    Vector2 start = XY(from), end = XY(to), shaft = end - start;
+                    Vector2 start = XY(from), end = XY(to);
                     ArrowHead(start, end, out var a, out var b);
-                    float distance = Mathf.Min(DistanceSquared(pointer, start + shaft * 0.18f, end, out _),
+                    float distance = Mathf.Min(DistanceSquared(pointer, start, end, out _),
                         Mathf.Min(DistanceSquared(pointer, end, a, out _), DistanceSquared(pointer, end, b, out _)));
                     if (distance >= bestDistance) continue;
                     bestDistance = distance;

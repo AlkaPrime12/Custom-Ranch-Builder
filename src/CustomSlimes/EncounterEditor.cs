@@ -18,10 +18,11 @@ namespace SlimeCorralSpawn.CustomSlimes
         static List<Choice> options;
         static AreaZoneSaveEntry editZone;
         static string deleting;
-        static void OpenEncounters(){
-            editZone=MissionRegions.Here;
+        static void OpenEncounters()=>OpenAreaPods(MissionRegions.Here,0);
+        static void OpenAreaPods(AreaZoneSaveEntry z,int tab=1){
+            editZone=z;
             quantity=1;linked=-1;filter=0;species=loot=null;podItems.Clear();podPlans.Clear();
-            EncounterTab(0);
+            EncounterTab(tab);
         }
         static void EncounterTab(int tab){
             encounterTab=tab;encounterPage=0;deleting=null;
@@ -48,7 +49,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                 int index=i;
                 Button(titles[i],(i-1.5f)*274,307,265,62,()=>EncounterTab(index),i!=encounterTab);
             }
-            if(Multiplayer.IsClient || ModDataManager.IsGuest || !ModDataManager.HasLoadedSlot() || editZone!=MissionRegions.Here){
+            if(Multiplayer.IsClient || ModDataManager.IsGuest || !ModDataManager.HasLoadedSlot() || editZone!=null && !MissionRegions.Zones.Contains(editZone)){
                 Text(T("Solo el anfitrión puede editar esta zona.","Only the host can edit this area."),0,40,1000,85);return;
             }
             var data=ModDataManager.GetCurrentData();
@@ -132,6 +133,9 @@ namespace SlimeCorralSpawn.CustomSlimes
         static void PlaceEncounter(){
             bool gordo=encounterTab==0;
             var cam=ModEntry.GetMainCamera();
+            if(editZone!=MissionRegions.Here){
+                _status.text=T("Entrá a esta zona para colocar la cápsula o el gordo.","Enter this area to place a pod or Gordo.");return;
+            }
             if(Multiplayer.IsClient || ModDataManager.IsGuest || !ModDataManager.HasLoadedSlot() || cam==null ||
                 OceanWorlds.PlayerPosition is not Vector3 pos || MissionRegions.At(pos)!=editZone)return;
             if(gordo?species==null:podPlans.Count+podItems.Count==0){

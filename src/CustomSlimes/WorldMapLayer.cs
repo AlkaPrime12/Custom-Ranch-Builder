@@ -195,13 +195,13 @@ namespace SlimeCorralSpawn.CustomSlimes
                 float angle=s.Rotation?.Length==4?new Quaternion(s.Rotation[0],s.Rotation[1],s.Rotation[2],s.Rotation[3]).eulerAngles.y*Mathf.Deg2Rad:0;
                 var surface=WorldChart.SandKind((s.Surface??s.DefinitionId??"").ToLowerInvariant());
                 bool green=!WorldChart.Sandy(surface)&&(s.DefinitionId=="f_grass"||s.Mat==(int)Themes.MatKind.Grass||SurfaceGrass.GrassName(s.Surface));
-                bool starter=z.CustomWorld && s.DefinitionId=="free_floor" && s.SizeX==24 && s.SizeZ==24 &&
+                bool starter=z.CustomWorld && s.DefinitionId=="free_floor" && (s.SizeX==24 && s.SizeZ==24 || z.LocalStudio && s.UniqueId=="area_structure_"+z.Id+"_1") &&
                     Math.Abs(s.Position[0]-center.x)<.1f && Math.Abs(s.Position[2]-center.y)<.1f && Math.Abs(s.Position[1]-z.Origin[1])<.1f;
                 int color=green?0x41b5a1:WorldChart.SurfaceTint(surface,0xf1ba82);
                 if(s.Tint?.Length>=3)color=RGB(s.Tint);
                 float rise=s.DefinitionId=="free_floor" || s.DefinitionId?.StartsWith("f_")==true ? .3f : 0;
-                pieces.Add(new WorldChart.Footprint(s.Position[0]-center.x,s.Position[2]-center.y,(starter?30:s.SizeX>0?s.SizeX:4)*sx,
-                    (starter?30:s.SizeZ>0?s.SizeZ:4)*sz,angle,color,starter,2){Style=surface,Floor=rise>0,Elevation=s.Position[1]+rise*(s.ScaleXYZ?.Length==3?Math.Abs(s.ScaleXYZ[1]):s.Scale)});
+                pieces.Add(new WorldChart.Footprint(s.Position[0]-center.x,s.Position[2]-center.y,(starter?s.SizeX*1.25f:s.SizeX>0?s.SizeX:4)*sx,
+                    (starter?s.SizeZ*1.25f:s.SizeZ>0?s.SizeZ:4)*sz,angle,color,starter,2){Style=surface,Floor=rise>0,Elevation=s.Position[1]+rise*(s.ScaleXYZ?.Length==3?Math.Abs(s.ScaleXYZ[1]):s.Scale)});
             }
             foreach(var poly in data.Polygons)if(poly.Verts?.Length>=9 && poly.Verts.Length<=1536 &&
                 (z.CustomWorld?Math.Abs(poly.Verts[0]-center.x)<360 && Math.Abs(poly.Verts[2]-center.y)<360:Matches(new[]{poly.Verts[0],0,poly.Verts[2]})))

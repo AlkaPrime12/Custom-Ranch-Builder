@@ -32,8 +32,10 @@ namespace SlimeCorralSpawn.CustomSlimes
                 _=>Loc.Native("Otros","Other")
             };
         }
-        internal static WeatherProfile Profile => OceanWorlds.InWorld ? OceanWorlds.Environment?.Weather : ModDataManager.GetCurrentData()?.RanchWeather;
-        internal static string Scope => ModDataManager.CurrentSlotId+"|"+(OceanWorlds.Environment?.Id??"ranch");
+        static AreaZoneSaveEntry WeatherArea=>OceanWorlds.InWorld?OceanWorlds.Environment:
+            MissionRegions.Here is {VanillaMissions:false,Weather:not null} area?area:null;
+        internal static WeatherProfile Profile => WeatherArea is {} z?z.Weather:ModDataManager.GetCurrentData()?.RanchWeather;
+        internal static string Scope => ModDataManager.CurrentSlotId+"|"+(WeatherArea?.Id??"ranch");
         internal static List<Event> Catalog(){
             var result=new List<Event>();
             foreach(var s in Starlight.Utils.LookupEUtil.weatherStateDefinitions){
@@ -209,7 +211,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             param=new WeatherModel.ZoneWeatherParameters{WindDirection=new Vector3(45,0,30)};
             if(StartupTrace.Active)StartupTrace.Milestone("Clima "+id);
             current=edit;active=id;scope=Scope;rain=0;
-            localOnly=OceanWorlds.InWorld;guest=Multiplayer.IsClient;chosenSlime=requested;
+            localOnly=WeatherArea!=null;guest=Multiplayer.IsClient;chosenSlime=requested;
             var entries=ev.State.Activities.ToArray().ToList();
             // Some storms contain only lightning. Pair them with the matching native rain VFX
             // so raindrop color, wetness and dressing have the same lifetime as the storm.

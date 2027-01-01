@@ -35,6 +35,10 @@ namespace SlimeCorralSpawn.CustomSlimes
         }
         internal static int[] Atlas(string zone,List<Footprint> pieces,float width,float height,Climate sky,bool overlay,
             Task<(string hash,int[] rgb)> preload){
+            if(zone.EndsWith("/edit",StringComparison.Ordinal)){
+                var preview=pieces.ConvertAll(p=>p with{EditorPreview=true});
+                return Raster(preview,width,height,sky,true,overlay?SheetSize(zone):N);
+            }
             var stamp=new System.Text.StringBuilder();
             stamp.Append(FormattableString.Invariant($"16|{width:R}|{height:R}|{sky}|{overlay}"));
             var seen=new HashSet<string>();
@@ -133,7 +137,8 @@ namespace SlimeCorralSpawn.CustomSlimes
         // Driven by restoration, attachment and editing. Never walk residents from the frame loop.
         internal static void PrepareCharts(float now){
             // Model attachments arrive in bursts. Capture one stable snapshot per burst.
-            if(attachmentsPending){
+            bool editing=RanchScreen.MapTarget!=null;
+            if(attachmentsPending && !editing){
                 if(now-lastAttachment<(ChartStartup.Active?.08f:.45f))return;
                 attachmentsPending=false;
                 Dirty();
@@ -141,7 +146,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             if(Prepared)return;
             if(!ModDataManager.IsSlotResolved || !Plots.PlotData.Registered || RanchNetwork.AwaitingInitialState ||
                 changed||expansionMap!=null||Time.timeScale==0&&!ChartStartup.Active&&RanchScreen.MapTarget==null||
-                SceneBuilder.NativeSceneLoader.HeavyFrame||SceneBuilder.SceneBuilderManager.PrioritizingFloors)return;
+                !editing && (SceneBuilder.NativeSceneLoader.HeavyFrame||SceneBuilder.SceneBuilderManager.PrioritizingFloors))return;
             if(uploads.TryPeek(out var job) && job.pixels.IsCompleted){
                 uploads.Dequeue();
                 if(job.pixels.IsFaulted)ModEntry.LogErrorOnce("Chart.Bake",job.pixels.Exception);
@@ -186,6 +191,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             var id=CacheId(done);
             int hash=Signature(parts);
             int size=done.CustomWorld?WorldChart.N:WorldChart.SheetSize(id);
+            if(done==RanchScreen.MapTarget)id+="/edit";
             uploads.Enqueue((TextureKey(id,w,h),hash,size,revision,Bake(id,parts,w,h,!done.CustomWorld,hash)));
         }
         static Task<Color32[]> Bake(string id,List<WorldChart.Footprint> pieces,float w,float h,bool overlay,int signature){
