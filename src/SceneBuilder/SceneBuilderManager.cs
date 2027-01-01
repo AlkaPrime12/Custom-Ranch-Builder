@@ -472,15 +472,16 @@ namespace SlimeCorralSpawn.SceneBuilder
         }
 
         // Scene activation, the model scan and spawning share the frame budget.
-        private static float _ctxSince = -1f;
+        private static float _ctxSince = -1f, _arrivalSince = -1f;
         private static Vector3 _playerPos;
         private static float _lastPlayerPosTime;
         private static bool _prevFrontLoad;
         private static bool _timed;
-        internal static bool StartupReady=>_placed.Count==0 || (_timed && PendingSpawns==0 && _walkMissing==0 &&
-            !_deferredProps && !float.IsNegativeInfinity(_lastRebuild));
-        internal static bool ArrivalTerrainReady=>_placed.Count==0 || (_ctxSince>=0f && _walkMissing==0 &&
-            !_scanning && !float.IsNegativeInfinity(_lastRebuild));
+        internal static bool StartupReady=>_placed.Count==0 || (ArrivalTerrainReady && _timed &&
+            PendingSpawns==0 && !_deferredProps && (!_scanMissing || _placed.Count==PlacedSceneRenderBudget.ResidentCount));
+        internal static bool ArrivalTerrainReady=>_placed.Count==0 || RestorePolicy.TerrainChecked(
+            PlacedCellStreamer.WaitingForPlayer, _ctxSince>=0f && _lastRebuild>=0f, _walkMissing, _scanning && _scanFloors);
+        internal static string ArrivalStatus => $"player pending {PlacedCellStreamer.WaitingForPlayer}, walkable missing {_walkMissing!=0}, scanning floors {_scanning && _scanFloors}, waiting for sources {_waitingCount}";
         private static bool _walkTimed;
         private static int _savedTimeSlice;
         private static float _placementQuietUntil;
@@ -555,7 +556,7 @@ namespace SlimeCorralSpawn.SceneBuilder
         {
             EndScan();
             _playerPos = position;
-            _lastPlayerPosTime = Time.realtimeSinceStartup;
+            _lastPlayerPosTime = _arrivalSince = Time.realtimeSinceStartup;
             _floorPhase = -1f;
             _checkWalkAt = _idleUntil = nextColliderRepair = 0f;
             _walkTimed = _timed = false;
@@ -587,7 +588,7 @@ namespace SlimeCorralSpawn.SceneBuilder
         {
             if (_placed.Count == 0 || !Placement.RealPlotFactory.ContextReady())
             {
-                _ctxSince = -1f;
+                _ctxSince = _arrivalSince = -1f;
                 _floorPhase = -1f;
                 _deferredProps = false;
                 TerrainLandingGuard.Clear();
@@ -595,7 +596,8 @@ namespace SlimeCorralSpawn.SceneBuilder
                 if (_prevFrontLoad) RestoreGpuSettings();
                 return;
             }
-            if (_ctxSince < 0f) _ctxSince = Time.realtimeSinceStartup;
+            if (PlacedCellStreamer.WaitingForPlayer) return;
+            if (_ctxSince < 0f) _ctxSince = _arrivalSince = Time.realtimeSinceStartup;
 
             long frameStart = System.Diagnostics.Stopwatch.GetTimestamp();
             float now = Time.realtimeSinceStartup;
@@ -643,15 +645,15 @@ namespace SlimeCorralSpawn.SceneBuilder
                 if (walkMissing == 0)
                 {
                     if(!_deferredProps)_idleUntil=now+5f;
-                    if (!_walkTimed && _placed.Count > 0)
+                    if (!_walkTimed && ArrivalTerrainReady && !UI.StructureManager.HasPendingFloorRestore())
                     {
                         _walkTimed = true;
-                        try { ModEntry.LogInfo($"[Carga] Pisos/montañas listos en {(now - _ctxSince):0.0}s."); } catch { }
+                        try { ModEntry.LogInfo($"[Carga] Pisos/montañas listos en {(now - _arrivalSince):0.0}s."); } catch { }
                     }
-                    if (!_timed && _placed.Count > 0 && !_scanMissing)
+                    if (!_timed && _walkTimed && !_deferredProps && !_scanMissing && ArrivalTerrainReady)
                     {
                         _timed = true;
-                        try { ModEntry.LogInfo($"[Carga] Cola de modelos residentes al día en {(now - _ctxSince):0.0}s ({_placed.Count} registros en el slot)."); }
+                        try { ModEntry.LogInfo($"[Carga] Cola de modelos residentes al día en {(now - _arrivalSince):0.0}s ({_placed.Count} registros en el slot)."); }
                         catch { }
                     }
                     if (!_verified && _placed.Count > 0 && ModDiagnostics.Enabled && !_scanMissing && !CustomSlimes.ChartStartup.Active)
@@ -676,10 +678,10 @@ namespace SlimeCorralSpawn.SceneBuilder
             }
             else if (!frontLoad && _prevFrontLoad) RestoreGpuSettings();
 
-            if (!_walkTimed && walkMissing == 0)
+            if (!_walkTimed && ArrivalTerrainReady && !UI.StructureManager.HasPendingFloorRestore())
             {
                 _walkTimed = true;
-                try { ModEntry.LogInfo($"[Carga] Pisos/montañas listos en {(now - _ctxSince):0.0}s."); } catch { }
+                try { ModEntry.LogInfo($"[Carga] Pisos/montañas listos en {(now - _arrivalSince):0.0}s."); } catch { }
             }
 
             float budget;
@@ -714,10 +716,12 @@ namespace SlimeCorralSpawn.SceneBuilder
             foreach (var kv in _placed)
             {
                 var p = kv.Value;
-                if (p == null || p.Editing || (p.LiveInstanceId != 0 && !p.MissingTerrainCollider)) continue;
+                if (p == null || p.Editing || (p.LiveInstanceId != 0 && !p.MissingTerrainCollider && !PlacedCellStreamer.IsParked(p))) continue;
                 if (!PlacedCellStreamer.IsDestination(p.Position) &&
                     !PlacedCellStreamer.NearArrival(p.Position,true,Math.Max(Math.Abs(p.ScaleMul.x),Math.Abs(p.ScaleMul.z)))) continue;
                 if (!PlacedCellStreamer.IsWalkable(p) || !PlacedCellStreamer.ShouldHydrate(p)) continue;
+                // A parked root still has an instance ID, but its colliders are inactive.
+                if (PlacedCellStreamer.IsParked(p)) return true;
                 if(p.MissingTerrainCollider && p.LiveInstanceId!=0 && now>=nextColliderRepair &&
                     !NativeSceneLoader.HeavyFrame && (CustomSlimes.ChartStartup.Active || PrioritizingFloors)){
                     nextColliderRepair=now+.25f;
@@ -744,7 +748,7 @@ namespace SlimeCorralSpawn.SceneBuilder
         {
             foreach (var p in _placed.Values)
             {
-                if (p == null || p.Editing || (p.LiveInstanceId != 0 && !p.MissingTerrainCollider)) continue;
+                if (p == null || p.Editing || (p.LiveInstanceId != 0 && !p.MissingTerrainCollider && !PlacedCellStreamer.IsParked(p))) continue;
                 var offset = p.Position - point;
                 if (Math.Abs(offset.y) < 100f && offset.x * offset.x + offset.z * offset.z < 100f * 100f &&
                     CustomSlimes.OceanWorlds.Allows(p.Position) && PlacedCellStreamer.IsWalkable(p))
@@ -1238,7 +1242,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             Waiting.Clear();
             _waitingCount = 0;
             _workCursor = 0;
-            _ctxSince = -1f;
+            _ctxSince = _arrivalSince = -1f;
             _timed = _verified = _walkTimed = false;
             _walkMissing=0;_floorPhase=-1f;_deferredProps=false;
             _idleUntil=_checkWalkAt=_lastPlayerPosTime=0;

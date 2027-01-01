@@ -91,7 +91,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                 // RT may deliver its first snapshot only after gameplay starts.
                 if(lastFrame==Time.frameCount || RestorePolicy.ReleaseWithTerrain((int)PerformanceMode.Current,held,network,terrain,local,WorldMapLayer.Prepared)){
                     if(!network && !terrain && held>=RestorePolicy.TerrainWaitLimit)
-                        ModEntry.LogInfo("[Loading] Arrival terrain is still unavailable. Continuing with landing protection.");
+                        ModEntry.LogInfo($"[Loading] Landing protection active. Save registered {Plots.PlotData.Registered}, structure floors pending {UI.StructureManager.HasPendingFloorRestore()}, {SceneBuilderManager.ArrivalStatus}.");
                     ModEntry.LogInfo($"[WorldMap] Native loading {now-started:0.00}s · CRB wait {held:0.00}s · pending {pending}, sync {network}, nearby {restored}, plots pending {plots}, structures pending {structures}, chart {WorldMapLayer.Prepared}");
                     Stop();return;
                 }
@@ -102,7 +102,9 @@ namespace SlimeCorralSpawn.CustomSlimes
         }
 
         internal static void RestorePaused(){
-            if(!Active || !Placement.RealPlotFactory.ContextReady() || Il2Cpp.SceneContext.Instance.GameModel.expectingPush)return;
+            if(!Active || !Placement.RealPlotFactory.ContextReady())return;
+            var game = Il2Cpp.SceneContext.Instance?.GameModel;
+            if(game==null || game.expectingPush)return;
             VerifiedPrefabCache.Tick();
             AddressablesSafe.Tick();
             if(!Placement.PlacementManager.LitTemplateReady)Placement.PlacementManager.WarmLitTemplate();

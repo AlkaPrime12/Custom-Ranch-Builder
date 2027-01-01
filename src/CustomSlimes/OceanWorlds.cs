@@ -456,7 +456,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             if (_live != null) { if(!StartupTrace.Warming)WorldSky.Apply(cam, Sky); PaintSea(Sea); }
             else WorldSky.Restore();
             StructureManager.RefreshRestore();
-            PlacedCellStreamer.DropDisallowed();
+            PlacedCellStreamer.DropDisallowed(player);
             // A saved position can be on the opposite side of the island from its portal.
             PlacedCellStreamer.PreloadAround(player, _live != null ? 80f : 140f);
             SceneBuilderManager.BeginTerrainArrival(player);

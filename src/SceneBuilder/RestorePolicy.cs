@@ -7,6 +7,10 @@ namespace SlimeCorralSpawn.SceneBuilder
         internal static bool ScanStructures(int floors, int details, bool arriving) =>
             floors == 0 && (arriving || details == 0);
 
+        // A decoration pass can run for many frames after collision checks have completed.
+        internal static bool TerrainChecked(bool waitingForPlayer, bool checkedArea, int missing, bool scanningFloors) =>
+            !waitingForPlayer && checkedArea && missing == 0 && !scanningFloors;
+
         internal const float TerrainWaitLimit = 8f;
         internal static bool ReleaseWithTerrain(int mode, float held, bool waitingForHost,
             bool terrainReady, bool localReady, bool chartReady)

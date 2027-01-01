@@ -26,18 +26,38 @@ namespace SlimeCorralSpawn.SceneBuilder
                  ex.Message.Contains("'IdentifiableType." + type.name + "'", StringComparison.Ordinal));
         }
 
-        private static bool CanSave(IdentifiableType type)
+        private static readonly Dictionary<IntPtr,float> retryTypes = new();
+        private static IntPtr lastTable;
+
+        private static IdentifiableType HarvestType(IdentifiableType raw, float now)
         {
             var table = GameContext.Instance?.AutoSaveDirector?._saveReferenceTranslation;
-            if (table == null) return false;
-            try { return table.GetPersistenceId(type) >= 0; }
-            catch (Exception ex) when (MissingId(ex, type))
+            if (table == null || raw == null) return null;
+            if (lastTable != table.Pointer)
             {
-                if (Unsupported.Add(type.name))
-                    ModEntry.LogInfo($"[Cultivos] {type.name} no tiene ID de guardado. Producción suspendida hasta que el juego lo registre.");
-                return false;
+                lastTable = table.Pointer;
+                retryTypes.Clear();
+                Unsupported.Clear();
             }
+            var key = raw.Pointer;
+            if (retryTypes.TryGetValue(key, out var retry) && now < retry) return null;
+            retryTypes.Remove(key);
+            var id = raw.ReferenceId;
+            // A scene clone can have the same reference ID as the registered produce.
+            if (Starlight.Prism.Lib.SaveRegistry.IsRegistered(raw) && table.GetPersistenceId(raw) >= 0)
+                return raw;
+            var registered = NaturalNodes.Resolve(id);
+            if (registered != null && registered != raw && table.GetPersistenceId(registered) >= 0)
+                return registered;
+
+            retryTypes[key] = now + 10f;
+            if (Unsupported.Add(id ?? raw.name))
+                ModEntry.LogInfo($"[Crops] Waiting for a save ID for {raw.name}.");
+            return null;
         }
+
+        internal static bool SameResource(string a, string b) =>
+            !string.IsNullOrWhiteSpace(a) && string.Equals(a,b,StringComparison.Ordinal);
 
         private sealed class Plant
         {
@@ -67,7 +87,12 @@ namespace SlimeCorralSpawn.SceneBuilder
                    candidate.SpawnJoints is {Length:>0}){hasEnabled=true;break;}
             foreach (var grower in growers)
             {
-                if(grower==null || hasEnabled && !grower.enabled)continue;
+                if(grower==null)continue;
+                if(hasEnabled && !grower.enabled)
+                {
+                    UnityEngine.Object.DestroyImmediate(grower);
+                    continue;
+                }
                 var definition=grower.ResourceGrowerDefinition;
                 int id=grower.GetInstanceID();
                 var points=grower.SpawnJoints;
@@ -135,7 +160,9 @@ namespace SlimeCorralSpawn.SceneBuilder
                     if(ids[i]==0 || j==null || j.connectedBody!=null)continue;
                     if(!game.TryGetIdentifiableModel(new ActorId(ids[i]),out var actor))continue;
                     var model=actor?.TryCast<ProduceModel>();
-                    if(model==null || model.ident!=p.Definition.PrimaryResourceType ||
+                    if(model==null || model.ident==null)continue;
+                    var primary=p.Definition.PrimaryResourceType;
+                    if(primary==null || (model.ident!=primary && !SameResource(model.ident.ReferenceId,primary.ReferenceId)) ||
                         model.state is not (ResourceCycle.State.RIPE or ResourceCycle.State.UNRIPE))continue;
                     var go=model.GetGameObject();
                     if(go==null || Starlight.Networking.Multiplayer.Owns(go) ||
@@ -211,11 +238,8 @@ namespace SlimeCorralSpawn.SceneBuilder
                 {
                     var definition = plant.Definition;
                     if (definition == null) continue;
-                    var type = definition.PrimaryResourceType;
-                    if (type == null) continue;
-                    // A grower may reference a real prefab absent from this save's reference table.
-                    if (!CanSave(type)) type=NaturalNodes.Resolve(type.ReferenceId);
-                    if (type==null) { plant.RetryAt = now + 60f; continue; }
+                    var type = HarvestType(definition.PrimaryResourceType, now);
+                    if (type==null) { plant.RetryAt = now + 10f; continue; }
                     var prefab = type.prefab;
                     if (prefab == null || prefab.GetComponent<Identifiable>() == null) continue;
 
@@ -283,7 +307,6 @@ namespace SlimeCorralSpawn.SceneBuilder
                 {
                     if (network)
                     {
-                        if (!Starlight.Prism.Lib.SaveRegistry.IsRegistered(type)) return planted;
                         go = Starlight.Utils.SpawnEUtil.SpawnActor(type, position, joint.transform.rotation);
                         produce = go?.GetComponent<IdentifiableActor>()?._model?.TryCast<ProduceModel>();
                         if (produce == null) continue;
@@ -481,6 +504,8 @@ namespace SlimeCorralSpawn.SceneBuilder
         {
             Plants.Clear();Remote.Clear();
             Unsupported.Clear();
+            retryTypes.Clear();
+            lastTable = IntPtr.Zero;
             Seen.Clear();
             _cursor = 0;
             remainingPlants=harvestBudget=0;

@@ -1028,7 +1028,8 @@ namespace SlimeCorralSpawn.UI
         }
         public static void UpdateRetry()
         {
-            if(surfaces.Count>0 && !SceneBuilder.NativeSceneLoader.HeavyFrame)PumpSurface();
+            if (SceneBuilder.PlacedCellStreamer.WaitingForPlayer) return;
+            if (surfaces.Count>0 && !HasPendingFloorRestore() && !SceneBuilder.NativeSceneLoader.HeavyFrame) PumpSurface();
             if (_placed.Count == 0)
             {
                 if (HasPendingRestore()) RefreshRestore();

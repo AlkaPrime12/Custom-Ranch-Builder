@@ -87,18 +87,26 @@ namespace SlimeCorralSpawn.Patches
             if (horizontal.LengthSquared() < .25f) return false;
             var side = Point.Normalize(new Point(-horizontal.Z,0,horizontal.X));
             float limit = MathF.Sqrt(maxSquared);
+            static Point Step(Point from,Point to,int index,float count) =>
+                index==count ? to : from+(to-from)*(index/count);
             for (int i=0; i<5; i++)
             {
                 float y = Math.Max(start.Y,end.Y) + (i switch { 0=>2.5f, 1=>6f, 4=>12f, _=>3f });
                 var shift = i==2 ? side*5f : i==3 ? side*-5f : Point.Zero;
                 var a = new Point(start.X,y,start.Z)+shift;
                 var b = new Point(end.X,y,end.Z)+shift;
-                if (Point.DistanceSquared(start,a)>maxSquared || Point.DistanceSquared(b,end)>maxSquared ||
-                    Point.Distance(a,b)>limit*12f) continue;
+                // A steep climb needs short links too. Bound the entire path before casting
+                // or allocating, even for tiny limits supplied by another mod.
+                float up = Math.Max(1f,MathF.Ceiling(Point.Distance(start,a)/limit));
+                float across = Math.Max(1f,MathF.Ceiling(Point.Distance(a,b)/limit));
+                float down = Math.Max(1f,MathF.Ceiling(Point.Distance(b,end)/limit));
+                if (!(up >= 1 && across >= 1 && down >= 1 && up+across+down <= 14)) continue;
                 if (!visible(start,a) || !visible(a,b) || !visible(b,end)) continue;
-                int steps = Math.Max(1,(int)MathF.Ceiling(Point.Distance(a,b)/limit));
-                via = new Point[steps+1];
-                for (int k=0;k<=steps;k++) via[k]=Point.Lerp(a,b,(float)k/steps);
+                via = new Point[(int)(up+across+down)-1];
+                int cursor = 0;
+                for (int k=1;k<=up;k++) via[cursor++]=Step(start,a,k,up);
+                for (int k=1;k<=across;k++) via[cursor++]=Step(a,b,k,across);
+                for (int k=1;k<down;k++) via[cursor++]=Step(b,end,k,down);
                 return true;
             }
             return false;

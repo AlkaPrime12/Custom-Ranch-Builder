@@ -27,8 +27,10 @@ namespace SlimeCorralSpawn.CustomSlimes
         protected override bool inGameOnly => true;
         protected override void OnAwake()
         {
-            openActions = new[] { MenuActions.PauseGame, MenuActions.HideMenus, MenuActions.OverrideInput };
-            closeActions = new[] { MenuActions.UnPauseGame, MenuActions.UnHideMenus,
+            // Pause through Starlight's scene loader only. The builder owns no vanilla
+            // pause display handle for PauseMenuDirector to close on resume.
+            openActions = new[] { MenuActions.PauseGameFalse, MenuActions.HideMenus, MenuActions.OverrideInput };
+            closeActions = new[] { MenuActions.UnPauseGameFalse, MenuActions.UnHideMenus,
                 MenuActions.DeOverrideInput, MenuActions.EnableInput };
         }
 

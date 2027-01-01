@@ -201,6 +201,17 @@ var grade=Activator.CreateInstance(Get("ToneShift"),120,-13,17);
     }
     Check(Flight(dock,feeder,100,(a,b)=>a.X==b.X || Math.Abs(a.Z)>4,out var around));
     Check(around.All(p=>Math.Abs(p.Z)>4));
+    var upper=new Point(11,19,0);
+    foreach (var (from,to) in new[]{(dock,upper),(upper,dock)}) {
+        Check(Flight(from,to,64,Ice,out var steep));
+        previous=from;
+        foreach (var step in steep.Append(to)) {
+            Check(Ice(previous,step) && Point.DistanceSquared(previous,step)<=64.01f);
+            previous=step;
+        }
+    }
+    Check(!Flight(dock,upper,float.Epsilon,Ice,out _));
+    Check(!Flight(dock,upper,float.NaN,Ice,out _));
     int probes=0;
     Check(!Flight(dock,feeder,400,(a,b)=>{probes++;return false;},out _) && probes<=5);
     Check(!Flight(dock,feeder,1,(a,b)=>true,out _));
@@ -625,6 +636,28 @@ VerifyLocalTiles(Load("ModSaveData",new{
     Polygons=new[]{new{UniqueId="floor",Verts=new[]{-100,2,2,-103,2,3,-104,2,4}}}
 }),true);
 Console.WriteLine("Unzoned buildings, models and floors without duplicate expansion or world rows PASS");
+bool SameCrop(string a,string b)=>(bool)Call("SceneCropHarvest","SameResource",a,b);
+Check(SameCrop("IdentifiableType.LemonFruit","IdentifiableType.LemonFruit"));
+Check(!SameCrop("IdentifiableType.LemonFruit","IdentifiableType.CarrotVeggie"));
+Check(!SameCrop(null,null) && !SameCrop("",""));
+{
+    var parked=(System.Collections.IDictionary)Get("PlacedCellStreamer").GetField("parked",flags).GetValue(null);
+    var floor=RuntimeHelpers.GetUninitializedObject(Get("PlacedSceneModel"));
+    var instance=floor.GetType().GetField("LiveInstanceId",flags);
+    instance.SetValue(floor,81);
+    Check(!(bool)Call("PlacedCellStreamer","IsParked",floor));
+    parked.Add(floor,81);
+    try {
+        Check((bool)Call("PlacedCellStreamer","IsParked",floor));
+        instance.SetValue(floor,82);
+        Check(!(bool)Call("PlacedCellStreamer","IsParked",floor));
+    } finally { parked.Remove(floor); }
+}
+bool TerrainChecked(bool waiting,bool checkedArea,int missing,bool floors) =>
+    (bool)Call("RestorePolicy","TerrainChecked",waiting,checkedArea,missing,floors);
+Check(TerrainChecked(false,true,0,false));
+Check(!TerrainChecked(true,true,0,false) && !TerrainChecked(false,false,0,false));
+Check(!TerrainChecked(false,true,1,false) && !TerrainChecked(false,true,0,true));
 bool ScanStructures(int floors,int details,bool arriving)=>(bool)Call("RestorePolicy","ScanStructures",floors,details,arriving);
 Check(ScanStructures(0,96,true) && !ScanStructures(1,96,true));
 Check(!ScanStructures(0,96,false) && ScanStructures(0,0,false));

@@ -31,7 +31,8 @@ namespace SlimeCorralSpawn.SceneBuilder
         private static readonly HashSet<string> _dehydrated = new HashSet<string>();
         private static readonly Queue<PlacedSceneModel> _work = new Queue<PlacedSceneModel>();
         private static Vector3 _player;
-        private static bool _hasPlayer;
+        private static bool _hasPlayer, _arrivalLocated;
+        internal static bool WaitingForPlayer => CustomSlimes.ChartStartup.Active && !_hasPlayer && !HasActiveDestination;
         private static int _probeFrame = -1;
         private static bool _probeFound;
         private static Vector3 _destination;
@@ -132,12 +133,14 @@ namespace SlimeCorralSpawn.SceneBuilder
 
         // Park only static builds. Keep their renderer, finish and collider registrations intact.
         static readonly Dictionary<PlacedSceneModel,int> parked=new();
+        internal static bool IsParked(PlacedSceneModel piece) =>
+            parked.Count != 0 && parked.TryGetValue(piece,out var id) && id == piece.LiveInstanceId;
         static readonly Queue<PlacedSceneModel> wake=new();
         static readonly Queue<(PlacedSceneModel model,int root)> parkedChecks=new();
         static float checkParked;
         static void WakeNearby(){
-            if(parked.Count==0){wake.Clear();parkedChecks.Clear();return;}
-            if(wake.Count==0 && Time.realtimeSinceStartup>=checkParked){
+            if(parked.Count==0){wake.Clear();returningFloors.Clear();parkedChecks.Clear();return;}
+            if(returningFloors.Count==0 && wake.Count==0 && Time.realtimeSinceStartup>=checkParked){
                 int checks=Math.Min(24,parkedChecks.Count);
                 for(int i=0;i<checks;i++){
                     var item=parkedChecks.Dequeue();
@@ -145,16 +148,22 @@ namespace SlimeCorralSpawn.SceneBuilder
                     if(!parked.TryGetValue(piece,out int current)||item.root!=current)continue;
                     if(piece.LiveInstanceId!=current||!piece.LinkedObject){parked.Remove(piece);continue;}
                     parkedChecks.Enqueue(item);
-                    if(CustomSlimes.OceanWorlds.Allows(piece.Position)||NeededByPeer(piece))wake.Enqueue(piece);
+                    if (!CustomSlimes.OceanWorlds.Allows(piece.Position) && !NeededByPeer(piece)) continue;
+                    if (IsWalkable(piece)) returningFloors.Enqueue(piece,FlatDistanceSquared(piece.Position,_player));
+                    else wake.Enqueue(piece);
                 }
                 checkParked=Time.realtimeSinceStartup+(parkedChecks.Count<=24?.25f:.03f);
             }
             long until=System.Diagnostics.Stopwatch.GetTimestamp()+System.Diagnostics.Stopwatch.Frequency/1200;
-            for(int n=0;n<24 && (n==0||System.Diagnostics.Stopwatch.GetTimestamp()<until) && wake.TryDequeue(out var p);n++){
+            for(int n=0;n<24 && (n==0||System.Diagnostics.Stopwatch.GetTimestamp()<until);n++){
+                if(!returningFloors.TryDequeue(out var p,out _) && !wake.TryDequeue(out p)) break;
                 if(!parked.TryGetValue(p,out var id))continue;
-                if(p.LinkedObject && p.LiveInstanceId==id){
+                if(p.LiveInstanceId==id && p.LinkedObject){
                     if(!CustomSlimes.OceanWorlds.Allows(p.Position) && !NeededByPeer(p))continue;
                     p.LinkedObject.SetActive(true);
+                    if (IsWalkable(p) && (IsDestination(p.Position) ||
+                        NearArrival(p.Position,true,Math.Max(Math.Abs(p.ScaleMul.x),Math.Abs(p.ScaleMul.z)))))
+                        PlacedSceneRenderBudget.SetHidden(id,false);
                     SurfaceGrass.Track(p,true);
                 }
                 parked.Remove(p);
@@ -170,22 +179,25 @@ namespace SlimeCorralSpawn.SceneBuilder
                 SceneBuilderManager.RequestSpawnRebuild();
         }
 
-        internal static void DropDisallowed()
+        static readonly PriorityQueue<PlacedSceneModel,float> returningFloors = new();
+        internal static void DropDisallowed(Vector3? arrival = null)
         {
             wake.Clear();checkParked=0;
-            var origin=CustomSlimes.OceanWorlds.PlayerPosition??_player;
-            var floors=new List<PlacedSceneModel>();
+            var origin=arrival??CustomSlimes.OceanWorlds.PlayerPosition??_player;
+            returningFloors.Clear();
             foreach(var p in parked.Keys)
-                if(CustomSlimes.OceanWorlds.Allows(p.Position) && IsWalkable(p))floors.Add(p);
-            floors.Sort((a,b)=>FlatDistanceSquared(a.Position,origin).CompareTo(FlatDistanceSquared(b.Position,origin)));
-            foreach(var p in floors)wake.Enqueue(p);
-            foreach(var p in parked.Keys)
-                if(CustomSlimes.OceanWorlds.Allows(p.Position) && !IsWalkable(p))wake.Enqueue(p);
+            {
+                if(!IsParked(p) || (!CustomSlimes.OceanWorlds.Allows(p.Position) && !NeededByPeer(p))) continue;
+                if(IsWalkable(p)) returningFloors.Enqueue(p,FlatDistanceSquared(p.Position,origin));
+                else wake.Enqueue(p);
+            }
             WakeNearby();
             _work.Clear();
-            foreach (var p in SceneBuilderManager.AllPlacedInternal())
-                if (p != null && p.LiveInstanceId != 0 && !NeededByPeer(p) && !CustomSlimes.OceanWorlds.Allows(p.Position))
-                    _work.Enqueue(p);
+            for (int i=0;i<PlacedSceneRenderBudget.ResidentCount;i++)
+            {
+                var p=PlacedSceneRenderBudget.ResidentAt(i);
+                if (CanDehydrate(p)) _work.Enqueue(p);
+            }
             MarkDirty();
             SceneBuilderManager.RequestSpawnRebuild();
         }
@@ -194,6 +206,11 @@ namespace SlimeCorralSpawn.SceneBuilder
         {
             origin = _player;
             if (_hasPlayer) return true;
+            if (CustomSlimes.ChartStartup.Active && HasActiveDestination)
+            {
+                origin = _destination;
+                return true;
+            }
             int frame = Time.frameCount;
             if (_probeFrame == frame) return _probeFound;
             _probeFrame = frame;
@@ -225,6 +242,8 @@ namespace SlimeCorralSpawn.SceneBuilder
                 }
             }
             catch { }
+            // The loading camera can be on a different island from the save.
+            if (CustomSlimes.ChartStartup.Active) return _hasPlayer;
             try
             {
                 var cam = ModEntry.GetMainCamera();
@@ -244,6 +263,14 @@ namespace SlimeCorralSpawn.SceneBuilder
             bool moved = !_hasPlayer || FlatDistanceSquared(pos,_lastRequest)>=32f*32f;
             _hasPlayer = true;
             _player = pos;
+            if (requestRebuild && CustomSlimes.ChartStartup.Active && (!_arrivalLocated || moved))
+            {
+                _arrivalLocated = true;
+                _lastRequest = pos;
+                SceneBuilderManager.BeginTerrainArrival(pos);
+                UI.StructureManager.RefreshRestore();
+                return;
+            }
             if(requestRebuild && moved && Enabled){
                 _lastRequest=pos;
                 if(SceneBuilderManager.Count>PlacedSceneRenderBudget.ResidentCount)SceneBuilderManager.RequestSpawnRebuild();
@@ -296,7 +323,7 @@ namespace SlimeCorralSpawn.SceneBuilder
 
         // Keep already loaded pieces resident on the active map. Only portals and
         // changes of world retire roots. The render budget handles distant props.
-        private static bool CanDehydrate(PlacedSceneModel p) => !p.Editing && !parked.ContainsKey(p) &&
+        private static bool CanDehydrate(PlacedSceneModel p) => !p.Editing && !IsParked(p) &&
             !CustomSlimes.OceanWorlds.Allows(p.Position) && !NeededByPeer(p);
 
         private static void DrainBudget(float budgetSec, int maxOps)
@@ -335,9 +362,9 @@ namespace SlimeCorralSpawn.SceneBuilder
         public static void Clear()
         {
             TerrainLandingGuard.Clear();
-            _dehydrated.Clear();parked.Clear();parkedChecks.Clear();wake.Clear();checkParked=0;
+            _dehydrated.Clear();parked.Clear();parkedChecks.Clear();wake.Clear();returningFloors.Clear();checkParked=0;
             _work.Clear();
-            _hasPlayer = false;
+            _arrivalLocated = _hasPlayer = false;
             _probeFrame = -1;
             _probeFound = false;
             _phase = 2;
