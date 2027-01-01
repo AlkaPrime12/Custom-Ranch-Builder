@@ -251,6 +251,17 @@ try{
 }finally{File.Delete(samplePath);}
 Console.WriteLine("PASS thumbnail size, RGBA roundtrip and truncated data");
 Check(Get("ModEntry").BaseType.FullName=="MelonLoader.MelonMod");
+{
+    // A fresh process has no Unity world, actors or loaded save.
+    var boot = RuntimeHelpers.GetUninitializedObject(Get("ModEntry"));
+    Call(boot,"OnFixedUpdate");
+    Call(boot,"OnGUI");
+    Call(boot,"OnLateUpdate");
+    Call(boot,"OnSceneWasUnloaded",0,"StandaloneStart");
+    Check(!(bool)Get("ModEntry").GetField("_startedGameplay",flags).GetValue(boot));
+    Check(!(bool)Get("GamePatches").GetField("dronePatchAttempted",flags).GetValue(null));
+    Console.WriteLine("Title screen callbacks leave gameplay and drone routing idle PASS");
+}
 Check(asm.CustomAttributes.Count(a=>a.AttributeType.Name=="MelonInfoAttribute")==1);
 Check(!types.Any(t=>t.CustomAttributes.Any(a=>a.AttributeType.Name=="StarlightLoadExpansionAttribute")));
 foreach(var type in new[]{"Encounter","WorldEncounters","ModEntry","PrismCallbacks"})

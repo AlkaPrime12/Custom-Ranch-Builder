@@ -12,13 +12,24 @@ namespace SlimeCorralSpawn.Patches
     {
         private static HarmonyLib.Harmony _harmony;
 
+        private static bool dronePatchAttempted;
+
+        internal static void EnableExpansionRoutes()
+        {
+            if (dronePatchAttempted || _harmony == null || ModEntry.Quitting ||
+                !SaveData.ModDataManager.IsSlotResolved || SaveData.ModDataManager.IsGuest ||
+                SaveData.StartupTrace.Warming || CustomSlimes.ChartStartup.Active ||
+                !(SaveData.ModDataManager.GetCurrentData()?.AreaZones?.Count > 0)) return;
+            dronePatchAttempted = true;
+            try { ExpansionDroneRoutes.Install(_harmony); }
+            catch(Exception ex){ModEntry.LogErrorOnce("DroneRoutes.Patch",ex);}
+        }
+
         public static void ApplyPatches()
         {
             if (_harmony != null) return;
             _harmony = ModEntry.Instance.HarmonyInstance;
             SceneLifetime.Install(_harmony);
-            try { ExpansionDroneRoutes.Install(_harmony); }
-            catch(Exception ex){ModEntry.LogErrorOnce("DroneRoutes.Patch",ex);}
             try { PortalViewModel.Install(_harmony); }
             catch(Exception ex){ModEntry.LogErrorOnce("Vacpack.Patch",ex);}
             try { CustomSlimes.ChartStartup.Install(_harmony); }

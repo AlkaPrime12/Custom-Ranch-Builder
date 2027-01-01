@@ -78,8 +78,10 @@ namespace SlimeCorralSpawn
             public override void AfterPrismCreateAdditions() => Spawners.SpawnerCatalog.Reset();
             public override void AfterPrismLargosCreated()
             {
-                CustomSlimes.SpeciesLargos.Ready();
+                try { CustomSlimes.SpeciesLargos.Ready(); }
+                catch (Exception ex) { LogErrorOnce("Prism.Largos",ex); }
                 Spawners.SpawnerCatalog.Reset();
+                LogInfo("[Startup] Prism registration complete.");
             }
         }
 
@@ -162,7 +164,7 @@ namespace SlimeCorralSpawn
 
         public override void OnFixedUpdate()
         {
-            if (Quitting) return;
+            if (Quitting || !_startedGameplay) return;
             SaveData.StartupTrace.Mark("clima en física");
             CustomSlimes.WorldWeather.FixedTick();
             SaveData.StartupTrace.Mark("física de Unity");
@@ -170,7 +172,7 @@ namespace SlimeCorralSpawn
 
         public override void OnUpdate()
         {
-            if (Quitting) return;
+            if (Quitting || !HasStartedGameplay()) return;
             // ★ RED DE SEGURIDAD DEL CURSOR — LO PRIMERO DE TODO ★
             //
             // Bug reportado desde Steam Deck: "no me deja seleccionar nada en el menú principal". La causa
@@ -512,6 +514,11 @@ namespace SlimeCorralSpawn
             // Va ANTES de la captura periodica: si justo cambiaste de zona, lo que interesa es guardar
             // ya, no dentro de un segundo y medio.
             SaveData.StartupTrace.Mark("expansiones y zona");
+            if (ranchReady)
+            {
+                try { Patches.GamePatches.EnableExpansionRoutes(); }
+                catch (Exception ex) { LogErrorOnce("DroneRoutes.Ready",ex); }
+            }
             try { AreaMaps.ExpansionDiscovery.Tick(); }
             catch (Exception ex) { LogErrorOnce("ExpansionDiscovery", ex); }
 
@@ -541,6 +548,22 @@ namespace SlimeCorralSpawn
         }
 
         private bool _ranchWasActive;
+        private bool _startedGameplay;
+
+        // The title sequence loads several scenes without a ranch. No save, scene
+        // cleanup, gameplay HUD or simulation work belongs to that sequence.
+        private bool HasStartedGameplay()
+        {
+            if (_startedGameplay) return true;
+            try
+            {
+                if (!Placement.RealPlotFactory.ContextReady() || Il2Cpp.SceneContext.Instance?.GameModel == null)
+                    return false;
+                _startedGameplay = true;
+            }
+            catch (Exception e) { LogErrorOnce("Startup.Context", e); }
+            return _startedGameplay;
+        }
 
         /// <summary>Vacía ABSOLUTAMENTE TODO el estado en memoria del mod (plots, estructuras, terrenos,
         /// polígonos, registro, luces, materiales) y fuerza recargar desde disco. Se llama al DETECTAR cambio de
@@ -620,11 +643,13 @@ namespace SlimeCorralSpawn
             if (Quitting) return;
             try
             {
-                if (SceneBuilder.NativeSceneLoader.OnLoaded(sceneName)) return;
+                if (!HasStartedGameplay() || SceneBuilder.NativeSceneLoader.OnLoaded(sceneName)) return;
+                bool ready = Placement.RealPlotFactory.ContextReady();
+                if (!_ranchWasActive && !ready) return;
                 if (_ranchWasActive)
                     Plots.PlotData.FlushAllContentToModData();
 
-                _ranchWasActive = Placement.RealPlotFactory.ContextReady();
+                _ranchWasActive = ready;
 
                 // Red de seguridad: si al cambiar de escena quedamos fuera de la partida (menú principal), el
                 // cursor SIEMPRE se libera. Fue el bug que dejó la 2.0 sin poder clickear en el menú.
@@ -642,8 +667,9 @@ namespace SlimeCorralSpawn
                 // entre saves: vaciar TODOS los registros estáticos (no solo los plots), si no las estructuras/
                 // terrenos/polígonos de la partida anterior quedaban en memoria y se respawneaban + guardaban en
                 // la partida nueva.
-                if (!Placement.RealPlotFactory.ContextReady())
+                if (!ready)
                 {
+                    _activeSlot = null;
                     CustomSlimes.RanchScreen.BuildOverlay.Reset();
                     try { CustomSlimes.WorldWeather.Reset(); } catch(Exception ex) { LogErrorOnce("Clima.Reset",ex); }
                     CustomSlimes.SpeciesRuntime.Clear();
@@ -678,7 +704,7 @@ namespace SlimeCorralSpawn
 
         public override void OnSceneWasUnloaded(int buildIndex, string sceneName)
         {
-            if (Quitting) return;
+            if (Quitting || !_startedGameplay) return;
             try
             {
                 if (SceneBuilder.NativeSceneLoader.UnloadingTemporaryScene(sceneName)) return;
@@ -692,7 +718,7 @@ namespace SlimeCorralSpawn
 
         public override void OnLateUpdate()
         {
-            if (Quitting) return;
+            if (Quitting || !_startedGameplay) return;
             SaveData.StartupTrace.Mark("mapa y HUD");
             try { UpdateOverlay(); }
             finally { SaveData.StartupTrace.Mark("después del HUD / Unity"); }
@@ -721,7 +747,7 @@ namespace SlimeCorralSpawn
 
         public override void OnGUI()
         {
-            if (Quitting) return;
+            if (Quitting || !_startedGameplay) return;
             if (!SaveData.StartupTrace.Active) { DrawHud(); return; }
             SaveData.StartupTrace.Mark("dibujando GUI");
             try { DrawHud(); }
@@ -804,7 +830,7 @@ namespace SlimeCorralSpawn
         public override void OnApplicationQuit()
         {
             BeginShutdown();
-            if (quitFlushed) return;
+            if (quitFlushed || !_startedGameplay) return;
             quitFlushed = true;
             try { Plots.PlotData.FlushAllContentToModData(); }
             catch (Exception ex) { LogErrorOnce("ContentCapture.OnQuit", ex); }

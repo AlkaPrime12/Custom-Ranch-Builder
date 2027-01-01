@@ -1356,6 +1356,16 @@ namespace SlimeCorralSpawn.SceneBuilder
                     child.transform.SetParent(filter.transform, false);
                     target = child;
                 }
+                // This nest decoration has no CPU mesh or cooked collision data in SR2.
+                // Keep the original renderer and use the mesh's local bounds for contact.
+                if (!mesh.isReadable && mesh.name == "nestChicken_rocks01")
+                {
+                    var bounds = mesh.bounds;
+                    var box = target.AddComponent<BoxCollider>();
+                    box.center = bounds.center;
+                    box.size = Vector3.Max(bounds.size, Vector3.one * .05f);
+                    return;
+                }
                 collider = target.AddComponent<MeshCollider>();
                 // Unity requiere isReadable cuando las opciones difieren de las predeterminadas.
                 // Con los defaults también se puede reutilizar la cocción nativa de la misma malla.
