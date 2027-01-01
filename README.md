@@ -111,6 +111,12 @@ Put the expansion DLL in `Mods`, start the game and open **F5 → Expansions →
 - If the selection overlaps existing builds, **Keep and install** keeps them. **Remove and install** clears the listed pieces first. This can remove an entire stroke or polygon even if only part of it crosses the selection.
 - **Installed** filters the library to expansions already in the save. **Save progress** captures your changes for a new copy. **Edit details** changes the title, author and description.
 
+### Take just part of an expansion
+
+Want the beach without the spawners? Open a standalone expansion and pick **Choose parts**. Select **Terrain**, **Scenery**, **Gameplay** or **All**. The grid faces north. Each number counts the pieces in that cell.
+
+Pick one or more cells, then use **Original location** or **Choose location**. Confirm with **Add section** if asked. Open **M** to see the new terrain on your map. Sections leave existing builds in place. For missions and their rewards, install the full expansion.
+
 <!-- ![Expansion library and installation review](docs/images/expansions.jpg) -->
 
 ---

@@ -56,6 +56,9 @@ namespace SlimeCorralSpawn.AreaMaps
         [JsonIgnore] public int UnbundledModels { get; internal set; }
         private static int Count<T>(List<T> items) => items?.Count ?? 0;
 
+        internal string SectionKey;
+        internal float[] SectionOffset;
+        internal float SectionAnchorY;
         internal bool ManifestOnly { get; set; }
         internal string DllPath { get; set; }
         internal string EmbeddedResource { get; set; }
@@ -66,7 +69,7 @@ namespace SlimeCorralSpawn.AreaMaps
         internal Task<string> SaveTask { get; set; }
     }
 
-    internal static class AreaMapService
+    internal static partial class AreaMapService
     {
         private const string Manifest = "map.json";
         private const string EmbeddedExpansionPrefix = "CRB.EmbeddedExpansion.";
@@ -336,7 +339,8 @@ namespace SlimeCorralSpawn.AreaMaps
                 Package = package,
                 Origin = origin,
                 Existing = AreaSelection.InFootprint(save, origin.x, origin.z, package.Size[0], package.Size[2]),
-                SameMap = save.AreaZones.FirstOrDefault(z => z?.PackageId == package.Id && AlmostSameOrigin(z.Origin, origin))
+                SameMap = save.AreaZones.FirstOrDefault(z => z?.PackageId == package.Id && ((z.SectionKey == package.SectionKey && AlmostSameOrigin(z.Origin, origin)) ||
+                    (z.SectionKey == null && package.SectionOffset != null && AlmostSameOrigin(z.Origin, origin - Point(package.SectionOffset)))))
             };
         }
 
@@ -351,6 +355,8 @@ namespace SlimeCorralSpawn.AreaMaps
             if (review.Existing.Count > 0 && !replace.HasValue)
                 throw new InvalidOperationException("Elegí si querés conservar las construcciones de la zona.");
             if (review.SameMap != null && replace != true) return review.SameMap;
+            if (package.SectionKey != null && replace == true)
+                throw new InvalidOperationException("Partial expansions can only be added without replacing existing builds.");
             var remove = replace == true ? review.Existing : null;
 
             if (package.Pieces.Structures.Any(s => UI.StructureManager.GetById(s.DefinitionId) == null))
@@ -376,7 +382,7 @@ namespace SlimeCorralSpawn.AreaMaps
 
             var zone = new AreaZoneSaveEntry
             {
-                Id = Guid.NewGuid().ToString("N"), PackageId = package.Id, Name = package.Name,
+                Id = Guid.NewGuid().ToString("N"), PackageId = package.Id, SectionKey = package.SectionKey, Name = package.Name,
                 CustomWorld = package.CustomWorld,
                 EditionDescription = package.CustomWorld?package.Description:null,
                 LocalStudio = package.LocalStudio,
@@ -449,11 +455,13 @@ namespace SlimeCorralSpawn.AreaMaps
         }
 
         /// <summary>Vuelve a capturar lo que hay HOY en las dos esquinas originales y lo guarda como «Nombre 2».</summary>
-        public static AreaMapPackage RecaptureProgress(AreaMapPackage source)
+        public static AreaMapPackage RecaptureProgress(AreaMapPackage source, string zoneId = null)
         {
             if (source == null) throw new ArgumentNullException(nameof(source));
             var installed = InstalledZones()
-                .FirstOrDefault(z => z != null && string.Equals(z.PackageId, source.Id, StringComparison.Ordinal));
+                .FirstOrDefault(z => z != null && z.SectionKey == null && (zoneId == null || z.Id == zoneId) &&
+                    string.Equals(z.PackageId, source.Id, StringComparison.Ordinal));
+            if (zoneId != null && installed == null) throw new InvalidOperationException("Select the installed area again.");
             if (!TryWorldBox(source, installed, out var box, out var origin))
                 throw new InvalidOperationException("Este mapa no tiene las dos esquinas guardadas. Marcá de nuevo las esquinas para capturarlo.");
             string name = NextRevisionName(source.Name);

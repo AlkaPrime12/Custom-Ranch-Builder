@@ -29,12 +29,12 @@ namespace SlimeCorralSpawn.CustomSlimes
         internal static bool RequestMaps(AreaMapPackage map,AreaMapService.Installation review)
         {
             if(!RanchNavigation.Request(RanchNavigation.Source.Maps))return false;
-            _missingSource=false;_map=map;_review=review;_publication=review==null?map:null;
+            _parts=null;_missingSource=false;_map=map;_review=review;_publication=review==null?map:null;
             return true;
         }
         private static void ResetMapView()
         {
-            _missingSource=false;_map=null;_publication=null;_review=null;_mapWork=null;_mapDone=null;_zoneIndex=0;_confirm=null;_mapMsg="";
+            _parts=null;_missingSource=false;_map=null;_publication=null;_review=null;_mapWork=null;_mapDone=null;_zoneIndex=0;_confirm=null;_mapMsg="";
         }
         private static void MapList(string message="")
         {
@@ -70,6 +70,15 @@ namespace SlimeCorralSpawn.CustomSlimes
         {
             var n=_review.Existing.Count;
             Text(_review.Package.Name,0,100,1034,92,35);
+            if(_review.Package.SectionKey!=null){
+                bool duplicate=_review.SameMap!=null;
+                Text(duplicate?T("Esta sección ya está aquí.","This section is already here."):
+                    T($"Se añadirán {_review.Package.PieceCount} piezas. Se conservan los {n} elementos existentes.",
+                      $"Add {_review.Package.PieceCount} pieces and keep all {n} existing items."),0,-29,947,153,23);
+                if(!duplicate)Button(T("Añadir sección","Add section"),0,-193,515,70,()=>InstallMap(false));
+                Button(T("Cancelar","Cancel"),0,-310,405,58,()=>MapList(),true);
+                return;
+            }
             string caption=n==0?T("La zona está libre.","The area is empty."):
                 T($"Hay {n} elementos en el área a distintas alturas. Reemplazar también quita trazos y polígonos completos que entran en la zona.",
                   $"There are {n} items at different heights in this area. Replacing them also removes entire strokes and polygons that enter the area.");
@@ -117,6 +126,7 @@ namespace SlimeCorralSpawn.CustomSlimes
             if(!GuestSession){
                 Button(T("Instalar","Install"),383,138,317,71,()=>PrepareMap(map));
                 Button(T("Elegir ubicación","Choose location"),383,53,317,62,()=>Leave(()=>SectionStampTool.BeginMapPlacement(map)),true);
+                if(map.ManifestOnly)Button(T("Elegir partes","Choose parts"),383,-22,317,62,()=>OpenParts(map));
             }
             Text(map.Description??"",-149,4,779,96,20,true);
             }
@@ -145,9 +155,10 @@ namespace SlimeCorralSpawn.CustomSlimes
             }
             if(_missingSource){Button(T("Ver mapas","View maps"),0,-359,342,61,()=>MapList(),true);return;}
             Button(T("Guardar progreso","Save progress"),-364,-359,342,61,()=>{
-                if(!AreaMapService.TryWorldBox(map,zones.FirstOrDefault(),out _,out _))
+                var selected=zones.ElementAtOrDefault(_zoneIndex);
+                if(selected?.SectionKey!=null || !AreaMapService.TryWorldBox(map,selected,out _,out _))
                 {Leave(()=>SectionStampTool.BeginCapture(true,AreaMapService.NextRevisionName(map.Name)));return;}
-                _publication=AreaMapService.RecaptureProgress(map);Render(Page.Tools);
+                _publication=AreaMapService.RecaptureProgress(map,selected?.Id);Render(Page.Tools);
             });
             Button(T("Editar ficha","Edit details"),0,-359,342,61,()=>{_publication=map;Render(Page.Tools);},true);
             bool dll=!string.IsNullOrEmpty(map.DllPath) && string.IsNullOrEmpty(map.EmbeddedResource);
@@ -167,6 +178,7 @@ namespace SlimeCorralSpawn.CustomSlimes
                 return;
             }
             if(_review!=null){MapReview();return;}
+            if(_parts!=null && !GuestSession){PartsPanel();return;}
             if(_publication!=null){PublishPanel(_publication);return;}
             if(_map!=null){MapDetails(_map);return;}
             _waiting=!_maps.IsCompleted;

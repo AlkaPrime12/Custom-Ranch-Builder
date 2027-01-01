@@ -93,6 +93,8 @@ namespace SlimeCorralSpawn.CustomSlimes
             if(_tab==Tab.Expansions && (_map!=null || _review!=null || _mapWork!=null))
             {
                 if(_mapWork!=null){_mapWork=null;_mapDone=null;}
+                if(_parts!=null && _review==null){_parts=null;Render(Page.Tools);return;}
+                if(_review?.Package.SectionKey!=null && _parts==null){MapList();return;}
                 if(_review!=null){_review=null;Render(Page.Tools);}
                 else if(_publication!=null && _publication!=_map){_publication=null;Render(Page.Tools);}
                 else MapList();

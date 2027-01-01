@@ -163,6 +163,7 @@ namespace SlimeCorralSpawn.SceneBuilder
                         if (!surface) { SetStatus("Apuntá a una superficie para ubicar la zona."); return; }
                         try
                         {
+                            if (_map.SectionKey != null) punto.y -= _map.SectionAnchorY;
                             var request = AreaMapService.Review(_map, punto);
                             if (request.Existing.Count > 0)
                             {

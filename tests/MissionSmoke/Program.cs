@@ -146,6 +146,52 @@ var grade=Activator.CreateInstance(Get("ToneShift"),120,-13,17);
     Call("SceneSelection","AddFromDuplicate",copies,"copy5000");
     Check((int)Call("SceneSelection","get_Count")==0);
 }
+{
+    object Selector(object source)=>Activator.CreateInstance(Get("ExpansionParts"),flags,null,new[]{source},null);
+    var areaSource=Load("AreaMapPackage",new{Id=Guid.NewGuid().ToString("N"),Name="Coast",Size=new[]{100,50,100},
+        WorldOrigin=new[]{10,20,30},Pieces=new{SceneModels=new[]{
+            new{Key="CustomSnowRamp",Zone="zoneBluffs_Area4",Position=new[]{-20,2,10},Rotation=new[]{0,0,0,1}},
+            new{Key="treeMoonflower01",Zone="zoneFields",Position=new[]{20,3,-10},Rotation=new[]{0,0,0,1}}
+        }}});
+    Get("AreaMapPackage").GetProperty("ManifestOnly",flags).SetValue(areaSource,true);
+    var picker=Selector(areaSource);
+    int Mask(int group)=>(int)Call(picker,"Mask",group);
+    Check(Mask(1)==1 && Mask(2)==1<<29 && Mask(0)==(Mask(1)|Mask(2)));
+    Reject(()=>Call(picker,"Create",0,0));
+    Reject(()=>Call(picker,"Create",1,Mask(2)));
+    var cut=Call(picker,"Create",1,Mask(1));
+    Check((float)Get("AreaMapPackage").GetField("SectionAnchorY",flags).GetValue(cut)==2f);
+    var view=JsonSerializer.SerializeToElement(cut,Get("AreaMapPackage"));
+    Check(view.GetProperty("WorldOrigin")[0].GetSingle()==-10 && view.GetProperty("WorldOrigin")[2].GetSingle()==40);
+    var cutModels=view.GetProperty("Pieces").GetProperty("SceneModels");
+    Check(cutModels.GetArrayLength()==1 && cutModels[0].GetProperty("Position")[0].GetSingle()==0);
+    Check(cutModels[0].GetProperty("Position")[1].GetSingle()==2);
+    Check(JsonSerializer.SerializeToElement(areaSource,Get("AreaMapPackage")).GetProperty("Pieces")
+        .GetProperty("SceneModels")[0].GetProperty("Position")[0].GetSingle()==-20);
+    if(Environment.GetEnvironmentVariable("CRB_TEST_EXPANSION") is string file){
+        using var payload=(Stream)Call("ExpansionDll","Open",file);
+        var sampleMap=Call("AreaMapService","ReadManifest",payload);
+        var samplePicker=Selector(sampleMap);
+        int sum=0;
+        for(int group=1;group<=3;group++){
+            int mask=(int)Call(samplePicker,"Mask",group);
+            if(mask==0)continue;
+            var fragment=Call(samplePicker,"Create",group,mask);
+            int n=(int)Call(fragment,"get_PieceCount");
+            sum+=n;
+            Console.WriteLine($"Expansion category {group}: {n} pieces");
+        }
+        Check(sum==(int)Call(sampleMap,"get_PieceCount"));
+    }
+    Check((bool)Call("ExpansionRoute","WalkableStep",.88f,.6f,1f));
+    Check(!(bool)Call("ExpansionRoute","WalkableStep",.35f,.1f,1f));
+    Check(!(bool)Call("ExpansionRoute","WalkableStep",1f,-3f,1f));
+    Check((bool)Call("ExpansionRoute","CheckGroundRoute","area_spawner_test_1",0f,"SaberSlime"));
+    Check(!(bool)Call("ExpansionRoute","CheckGroundRoute","area_spawner_test_1",0f,"PuddleSlime"));
+    Check(!(bool)Call("ExpansionRoute","CheckGroundRoute","area_spawner_test_1",3f,"PinkSlime"));
+    Check(!(bool)Call("ExpansionRoute","CheckGroundRoute","ranch",0f,"PinkSlime"));
+    Console.WriteLine("Expansion sections, terrain filters, original location and source isolation PASS");
+}
 var savedFinish=(string)Call("SceneFinish","Shifted","CRB.mat/Stone",grade);
 Check(Call("SceneFinish","ToneOf",savedFinish).Equals(grade));
 Check((string)Call("SceneFinish","Shifted",savedFinish,Activator.CreateInstance(Get("ToneShift")))=="CRB.mat/Stone");
