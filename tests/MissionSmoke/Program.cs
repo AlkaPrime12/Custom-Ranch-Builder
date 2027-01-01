@@ -1,4 +1,5 @@
 using System.Reflection;
+using Point = System.Numerics.Vector3;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -183,13 +184,33 @@ var grade=Activator.CreateInstance(Get("ToneShift"),120,-13,17);
         }
         Check(sum==(int)Call(sampleMap,"get_PieceCount"));
     }
-    Check((bool)Call("ExpansionRoute","WalkableStep",.88f,.6f,1f));
-    Check(!(bool)Call("ExpansionRoute","WalkableStep",.35f,.1f,1f));
-    Check(!(bool)Call("ExpansionRoute","WalkableStep",1f,-3f,1f));
-    Check((bool)Call("ExpansionRoute","CheckGroundRoute","area_spawner_test_1",0f,"SaberSlime"));
-    Check(!(bool)Call("ExpansionRoute","CheckGroundRoute","area_spawner_test_1",0f,"PuddleSlime"));
-    Check(!(bool)Call("ExpansionRoute","CheckGroundRoute","area_spawner_test_1",3f,"PinkSlime"));
-    Check(!(bool)Call("ExpansionRoute","CheckGroundRoute","ranch",0f,"PinkSlime"));
+    bool Flight(Point start,Point end,float max,Func<Point,Point,bool> clear,out Point[] path)
+    {
+        object[] inputs={start,end,max,clear,null};
+        bool ok=(bool)Call("ExpansionDroneRoutes","TryFlight",inputs);
+        path=(Point[])inputs[4];
+        return ok;
+    }
+    Point dock=new(-15,1,0), feeder=new(11,2,0);
+    bool Ice(Point a,Point b)=>a.X==b.X || Math.Min(a.Y,b.Y)>5;
+    Check(Flight(dock,feeder,64,Ice,out var path));
+    var previous=dock;
+    foreach(var waypoint in path.Append(feeder)){
+        Check(Ice(previous,waypoint) && Point.DistanceSquared(previous,waypoint)<=64.01f);
+        previous=waypoint;
+    }
+    Check(Flight(dock,feeder,100,(a,b)=>a.X==b.X || Math.Abs(a.Z)>4,out var around));
+    Check(around.All(p=>Math.Abs(p.Z)>4));
+    int probes=0;
+    Check(!Flight(dock,feeder,400,(a,b)=>{probes++;return false;},out _) && probes<=5);
+    Check(!Flight(dock,feeder,1,(a,b)=>true,out _));
+    Check(!Flight(dock,dock,100,(a,b)=>true,out _));
+    Check((bool)Call("ExpansionDroneRoutes","Intersects",30f,-30f,0f,12f));
+    Check(!(bool)Call("ExpansionDroneRoutes","Intersects",30f,80f,0f,12f));
+    Check((bool)Call("SurfaceGrass","NearGrid",-11,3,-8,4,-5,0));
+    Check(!(bool)Call("SurfaceGrass","NearGrid",60,80,62,81,0,0));
+    Check((bool)Call("SurfaceGrass","NearGrid",-400,-400,400,400,10,10));
+    Console.WriteLine("Drone clearance, lateral bypass, blocked routes, and local grass updates PASS");
     Console.WriteLine("Expansion sections, terrain filters, original location and source isolation PASS");
 }
 var savedFinish=(string)Call("SceneFinish","Shifted","CRB.mat/Stone",grade);

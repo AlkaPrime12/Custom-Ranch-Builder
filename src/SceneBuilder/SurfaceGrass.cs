@@ -98,7 +98,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             internal int X, Z;
             internal List<Matrix4x4> Wet = new(), PendingWet = new();
             internal float Distance, LastBuilt;
-            internal bool Ready;
+            internal bool Ready, NeedsRefresh;
             internal Dictionary<Layer, Batch> Front = new(), Back = new();
 
             internal void Add(Layer layer, Matrix4x4 matrix)
@@ -135,17 +135,42 @@ namespace SlimeCorralSpawn.SceneBuilder
             data.Clear();
         }
 
+        // Invalidate only the cells touched by a move, paint or streamed instance.
+        // Keep their published batches visible until the new samples are ready.
+        private static bool localChanges;
+        private static float localDue;
+        internal static bool NearGrid(int x,int z,int endX,int endZ,int cx,int cz) =>
+            x<=cx+6 && endX>=cx-6 && z<=cz+6 && endZ>=cz-6;
+
+        private static void Invalidate(Patch patch)
+        {
+            const float side=Width*Step;
+            int cx=(int)Math.Floor(_center.x/side), cz=(int)Math.Floor(_center.z/side);
+            if (!NearGrid(patch.X,patch.Z,patch.EndX,patch.EndZ,cx,cz)) return;
+            if (!localChanges) localDue=Time.realtimeSinceStartup+.25f;
+            localChanges=true;
+            for (int x=Math.Max(cx-6,patch.X); x<=Math.Min(cx+6,patch.EndX); x++)
+                for (int z=Math.Max(cz-6,patch.Z); z<=Math.Min(cz+6,patch.EndZ); z++)
+                    if (Tiles.TryGetValue((x,z),out var tile)) tile.NeedsRefresh=true;
+        }
+
+        internal static void FinishChanged(PlacedSceneModel piece)
+        {
+            if (Floors.TryGetValue(piece,out var patch)) Invalidate(patch);
+            else if (UnknownBounds.Contains(piece)) FloorAdded();
+        }
+
         internal static void Track(PlacedSceneModel piece, bool attached)
         {
             if (piece.Key == null) return;
-            bool wasFloor=UnknownBounds.Remove(piece);
+            if(UnknownBounds.Remove(piece))FloorAdded();
             if(Floors.Remove(piece,out var floor)){
                 IndexPatch(piece,floor,false,FloorCells,LargeFloors);
-                wasFloor=true;
+                Invalidate(floor);
             }
             if(Tufts.Remove(piece,out var old)){
                 IndexPatch(piece,old,false,TuftCells,LargeTufts);
-                _dirty=true;
+                Invalidate(old);
             }
             if (attached && piece.WalkableTerrain == true && Eligible(piece))
             {
@@ -153,11 +178,11 @@ namespace SlimeCorralSpawn.SceneBuilder
                     var patch=Coverage(bounds.min,bounds.max,1f);
                     Floors[piece]=patch;
                     IndexPatch(piece,patch,true,FloorCells,LargeFloors);
-                }else UnknownBounds.Add(piece);
-                FloorAdded();
+                    _hasFloors=true;
+                    Invalidate(patch);
+                }else { UnknownBounds.Add(piece); FloorAdded(); }
                 return;
             }
-            if(wasFloor)FloorAdded();
             if (attached && piece.Key.Contains("Grass", StringComparison.OrdinalIgnoreCase))
             {
                 if(PlacedSceneRenderBudget.TryBounds(piece.LiveInstanceId,out var b)){
@@ -165,8 +190,8 @@ namespace SlimeCorralSpawn.SceneBuilder
                     var patch=Coverage(b.min,b.max,.5f);
                     Tufts[piece]=patch;
                     IndexPatch(piece,patch,true,TuftCells,LargeTufts);
+                    Invalidate(patch);
                 }
-                _dirty=true;
             }
         }
 
@@ -182,6 +207,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             }
             Tiles.Clear();
             _nextLookup=_nextScan=_refreshAfter=0;
+            localChanges=false;
             _hasFloors=_dirty=true;
         }
         internal static void FloorAdded()
@@ -407,7 +433,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             bool refresh = _dirty || Math.Abs(eye.y - _lastHeight) > 7f;
             if (refresh) _lastHeight = eye.y;
             _nextScan = Time.realtimeSinceStartup + 15f;
-            _dirty = false;
+            _dirty = localChanges = false;
             const float side = Width * Step;
             int x0 = Mathf.FloorToInt(eye.x / side), z0 = Mathf.FloorToInt(eye.z / side);
             Pending.Clear();
@@ -436,7 +462,7 @@ namespace SlimeCorralSpawn.SceneBuilder
                     float dx = (x + .5f) * side - eye.x, dz = (z + .5f) * side - eye.z;
                     float distance = dx * dx + dz * dz;
                     if (distance > Radius * Radius) continue;
-                    if (!refresh && Tiles.TryGetValue((x,z),out var ready) && ready.Ready)continue;
+                    if (!refresh && Tiles.TryGetValue((x,z),out var ready) && ready.Ready && !ready.NeedsRefresh)continue;
                     if (!MayCover(x, z, eye.y))
                     {
                         if (Tiles.Remove((x, z), out var empty))
@@ -457,7 +483,8 @@ namespace SlimeCorralSpawn.SceneBuilder
                         Tiles.Add((x, z), tile);
                     }
                     tile.Distance = distance;
-                    if (refresh) tile.Ready = false;
+                    if (refresh || tile.NeedsRefresh) tile.Ready = false;
+                    tile.NeedsRefresh=false;
                     if (!tile.Ready) work.Add(tile);
                 }
             work.Sort((a, b) => a.Distance.CompareTo(b.Distance));
@@ -532,6 +559,10 @@ namespace SlimeCorralSpawn.SceneBuilder
             }
             // Keep the exact WeatherSetDressing component, its scripted float, mesh and material.
             // A bounded pool avoids instantiating thousands of weather objects per expansion.
+            static float DistanceToEye(Matrix4x4 m,Vector3 eye){
+                float x=m.m03-eye.x,y=m.m13-eye.y,z=m.m23-eye.z;
+                return x*x+y*y+z*z;
+            }
             internal static void Draw(Camera camera,Dictionary<(int X,int Z),Tile>.ValueCollection tiles,float now){
                 if(NativeSceneLoader.HeavyFrame)return;
                 if(now>=next && (cursor>=Math.Min(nearby.Count,Limit)||root==null||source==null)){
@@ -545,10 +576,9 @@ namespace SlimeCorralSpawn.SceneBuilder
                     nearby.Clear();
                     var eye=camera.transform.position;
                     foreach(var tile in tiles)foreach(var m in tile.Wet){
-                        var position=(Vector3)m.GetColumn(3);
-                        if((position-eye).sqrMagnitude<26*26)nearby.Add(m);
+                        if(DistanceToEye(m,eye)<26*26)nearby.Add(m);
                     }
-                    nearby.Sort((a,b)=>(((Vector3)a.GetColumn(3)-eye).sqrMagnitude).CompareTo(((Vector3)b.GetColumn(3)-eye).sqrMagnitude));
+                    nearby.Sort((a,b)=>DistanceToEye(a,eye).CompareTo(DistanceToEye(b,eye)));
                     if(root==null){root=new GameObject("CRB.Rain");pool.Clear();}
                     root.SetActive(true);
                     CustomSlimes.RainEffects.Survey(nearby,root.transform);
@@ -622,7 +652,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             bool busy=NativeSceneLoader.HeavyFrame && Time.frameCount%4!=0;
             bool light = SceneBuilderManager.PrioritizingFloors || Time.unscaledDeltaTime > .024f;
             float movement = (eye - _center).sqrMagnitude;
-            bool refreshDue = _dirty && now >= _refreshAfter && (!light || Pending.Count == 0);
+            bool refreshDue = ((_dirty && now >= _refreshAfter) || (localChanges && now >= localDue)) && (!light || Pending.Count == 0);
             if (!busy && _building == null && (refreshDue || movement > 8f * 8f || (now >= _nextScan && Pending.Count == 0)))
                 Begin(eye);
             if (!busy && _building == null && Pending.Count == 0 && now >= _refreshAt) RefreshOne(now);
@@ -672,7 +702,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             _cursor = 0;
             _nextScan = _nextLookup = _refreshAt = _refreshAfter = _lastHeight = 0;
             FreeBatches.Clear(); TileExclusions.Clear();
-            _hasFloors = _dirty = false;
+            _hasFloors = _dirty = localChanges = false;
             Tufts.Clear();TuftCells.Clear();LargeTufts.Clear();
             Floors.Clear();FloorCells.Clear();LargeFloors.Clear();
             UnknownBounds.Clear();

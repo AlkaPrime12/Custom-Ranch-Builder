@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using Il2CppLandPlot = Il2Cpp.LandPlot;
 using Il2CppLandPlotLocation = Il2Cpp.LandPlotLocation;
@@ -11,49 +12,46 @@ namespace SlimeCorralSpawn.Placement
     internal static class SceneArtifactCleanup
     {
         private static float _nextSweep;
+        private static readonly Stack<(Transform parent,int index)> pending=new();
+        private static int plotIndex=-1;
 
         internal static void Tick()
         {
-            if (Time.time < _nextSweep) return;
-            _nextSweep = Time.time + 30f;
-            if (!RealPlotFactory.ContextReady()) return;
+            if (plotIndex<0 && pending.Count==0 && Time.time<_nextSweep) return;
+            if (PlacementManager.IsPlacing || SceneBuilder.NativeSceneLoader.HeavyFrame ||
+                !RealPlotFactory.ContextReady()) return;
+            if (plotIndex<0 && pending.Count==0)
+            {
+                _nextSweep=Time.time+30f;
+                plotIndex=0;
+                foreach (var root in RealPlotFactory.GetAllRoots())
+                    if (root!=null) pending.Push((root.transform,0));
+            }
 
-            DestroyOrphanGhosts();
-            RetryStuckEmptyPlots();
+            long end=System.Diagnostics.Stopwatch.GetTimestamp()+System.Diagnostics.Stopwatch.Frequency/4000;
+            if(plotIndex>=0) RetryStuckEmptyPlots(end);
+            // Never materialize the entire transform hierarchy when a terrain cell arrives.
+            for(int i=0; i<48 && pending.Count>0 && System.Diagnostics.Stopwatch.GetTimestamp()<end; i++)
+            {
+                var (parent,index)=pending.Pop();
+                if (parent==null || index>=parent.childCount) continue;
+                var t=parent.GetChild(index);
+                pending.Push((parent,index+1));
+                if(t==null)continue;
+                if(t.name is "RealPlotGhostPreview" or "PlacementGhost")
+                    UnityEngine.Object.Destroy(t.gameObject);
+                else if(t.childCount>0)pending.Push((t,0));
+            }
         }
 
         internal static void OnSceneLoaded()
         {
-            _nextSweep = 0f;
-            // NO resetear el template Lit acá: corría en CADA carga de sub-escena/zona (durante el juego),
-            // forzando un re-escaneo carísimo de TODOS los MeshRenderer (lag) + antes destruía materiales en
-            // uso (violeta). El template se auto-recaptura si su fuente se descarga (GetLitTemplate valida null).
-            // El reset real va sólo al volver al MENÚ (ModEntry, bloque !ContextReady).
-            DestroyOrphanGhosts();
+            pending.Clear();
+            plotIndex=-1;
+            _nextSweep=Time.time+.5f;
         }
 
-        private static void DestroyOrphanGhosts()
-        {
-            try
-            {
-                foreach (var r in RealPlotFactory.GetAllRoots())
-                {
-                    if (r == null) continue;
-                    var ghosts = r.GetComponentsInChildren<Transform>(true);
-                    if (ghosts == null) continue;
-                    foreach (var t in ghosts)
-                    {
-                        if (t == null) continue;
-                        string n = t.name;
-                        if (n == "RealPlotGhostPreview" || n == "PlacementGhost")
-                            UnityEngine.Object.Destroy(t.gameObject);
-                    }
-                }
-            }
-            catch (Exception ex) { ModEntry.LogErrorOnce("SceneArtifactCleanup.Ghosts", ex); }
-        }
-
-        private static void RetryStuckEmptyPlots()
+        private static void RetryStuckEmptyPlots(long end)
         {
             try
             {
@@ -61,8 +59,11 @@ namespace SlimeCorralSpawn.Placement
                 var gc = Il2Cpp.GameContext.Instance;
                 if (sc == null || gc == null) return;
 
-                foreach (var pd in Plots.PlotData.GetAll())
+                var plots=Plots.PlotData.GetAll();
+                for(int i=0; i<4 && plotIndex<plots.Count; i++)
                 {
+                    if(i>0 && System.Diagnostics.Stopwatch.GetTimestamp()>=end)break;
+                    var pd=plots[plotIndex++];
                     if (pd?.LinkedObject == null || pd.PlotType == PlotType.Empty || pd.PlotType == PlotType.House)
                         continue;
 
@@ -100,6 +101,7 @@ namespace SlimeCorralSpawn.Placement
                     CorralRegistrationHelper.SyncUpgradeVisibility(newLp);
                     CorralRegistrationHelper.RegisterPlotForInit(newLp, pd.UniqueId);
                 }
+                if(plotIndex>=plots.Count)plotIndex=-1;
             }
             catch (Exception ex) { ModEntry.LogErrorOnce("SceneArtifactCleanup.RetryEmpty", ex); }
         }

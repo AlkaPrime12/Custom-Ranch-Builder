@@ -160,8 +160,11 @@ namespace SlimeCorralSpawn.Spawners
                 for(int i=0;!changed && i<peers.Count;i++)
                     changed = (peers[i]-anchors[i]).sqrMagnitude >= 32f*32f;
                 if(changed) {
+                    bool teleport=peers.Count!=anchors.Count;
+                    for(int i=0;!teleport && i<peers.Count;i++)
+                        teleport=(peers[i]-anchors[i]).sqrMagnitude>=120f*120f;
                     anchors.Clear();anchors.AddRange(peers);
-                    SceneBuilder.PlacedCellStreamer.DropDisallowed();
+                    SceneBuilder.PlacedCellStreamer.PeerMoved(teleport);
                 }
             }
             var playerPos = player.transform.position;
@@ -179,13 +182,15 @@ namespace SlimeCorralSpawn.Spawners
 
             TickTrackedActors(gm, group, playerPos, now);
             TickRadiantKeep(now);
-            if (_spawners.Count == 0) return;
+            if (_spawners.Count == 0 || now < nextCheckAt) return;
+            nextCheckAt=now+.075f;
 
             bool haveModels = false;
             string groupKey = null;
             for (int i = 0; i < _spawners.Count; i++)
             {
-                var s = _spawners[i];
+                if (nextSpawner>=_spawners.Count) nextSpawner=0;
+                var s = _spawners[nextSpawner++];
                 if (!s.Enabled || s.Ids.Count == 0) continue;
                 if (!IsNearby(playerPos, s.Pos) ||
                     (!string.IsNullOrEmpty(s.SceneGroupId) && s.SceneGroupId != (groupKey ??= GroupId(group))))
@@ -232,6 +237,8 @@ namespace SlimeCorralSpawn.Spawners
 
         // Reuse the same positions for every due spawner in this frame, including
         // models without GameObjects. Never hold a position snapshot across frames.
+        private static float nextCheckAt;
+        private static int nextSpawner;
         private static readonly List<(ActorModel Model, Vector3 Position)> NearbyActors = new();
         private static void SnapshotActors(GameModel gm, SceneGroup group, Vector3 player)
         {
@@ -400,65 +407,8 @@ namespace SlimeCorralSpawn.Spawners
             return !float.IsPositiveInfinity(best);
         }
 
-        internal static class ExpansionRoute
+        private static bool TrySpawnPosition(PlacedSpawner s, out Vector3 pos)
         {
-            internal static bool CheckGroundRoute(string id, float force, string species)
-            {
-                if (force > 0 || id?.StartsWith("area_spawner_", StringComparison.Ordinal) != true ||
-                    string.IsNullOrEmpty(species)) return false;
-                foreach (var key in AirborneOrSpecial)
-                    if (species.Contains(key, StringComparison.OrdinalIgnoreCase)) return false;
-                return true;
-            }
-
-            private static readonly string[] AirborneOrSpecial = { "Puddle", "Fire", "Flutter", "Phosphor", "Batty", "Dervish" };
-
-            internal static bool WalkableStep(float normalY, float rise, float run) =>
-                normalY >= .65f && Math.Abs(rise) <= .35f + run * .8f;
-        }
-
-        // A little more conservative than a slime jump. Only probe at spawn time.
-        private static bool SupportedRoute(Vector3 from, Vector3 to, ref int budget)
-        {
-            float distance = new Vector2(to.x - from.x, to.z - from.z).magnitude;
-            int steps = Math.Max(1, (int)Math.Ceiling(distance / 1.5f));
-            if (steps > budget) return false;
-            Vector3 previous = from;
-            for (int i = 1; i <= steps; ++i)
-            {
-                budget--;
-                var sample = Vector3.Lerp(from, to, (float)i / steps);
-                if (!Physics.Raycast(sample + Vector3.up * 1.25f, Vector3.down, out var hit, 2.5f,
-                        Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ||
-                    !Placement.SurfaceContact.Surface(hit.collider) ||
-                    !ExpansionRoute.WalkableStep(hit.normal.y, hit.point.y - previous.y, distance / steps)) return false;
-                var delta = hit.point - previous;
-                if (delta.sqrMagnitude > .001f && Physics.Raycast(previous + Vector3.up * .6f, delta.normalized,
-                        delta.magnitude, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return false;
-                previous = hit.point;
-            }
-            return Math.Abs(previous.y - to.y) < .15f &&
-                !Physics.CheckSphere(to + Vector3.up * .6f, .32f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-        }
-
-        private static bool TrySpawnPosition(PlacedSpawner s, SpawnEntry entry, out Vector3 pos)
-        {
-            if (!entry.IsCustom && entry.Kind == SpawnKind.Slime && ExpansionRoute.CheckGroundRoute(s.Id, s.LaunchForce, entry.RefId))
-            {
-                if (!TrySurface(new Ray(s.Pos + Vector3.up, Vector3.down), 3f, out pos)) return false;
-                int budget = 24;
-                for (int i = 0; i < 4 && budget > 0; i++)
-                {
-                    float radius = Math.Min(s.Radius, 1.5f * budget) * (i < 2 ? 1f : .25f);
-                    var offset = UnityEngine.Random.insideUnitCircle * radius;
-                    var ray = new Ray(pos + new Vector3(offset.x, 3f, offset.y), Vector3.down);
-                    if (!TrySurface(ray, 9f, out var target) || !SupportedRoute(pos, target, ref budget)) continue;
-                    pos = target;
-                    return true;
-                }
-                budget = 1;
-                return SupportedRoute(pos, pos, ref budget);
-            }
             for (int i = 0; i < 4; i++)
             {
                 var off = UnityEngine.Random.insideUnitCircle * s.Radius;
@@ -496,7 +446,7 @@ namespace SlimeCorralSpawn.Spawners
                 LogFailure(s, $"Prism aún no registró '{entry.Display}' para guardado");
                 return false;
             }
-            if (!TrySpawnPosition(s, entry, out var pos))
+            if (!TrySpawnPosition(s, out var pos))
             {
                 LogFailure(s, "sin suelo cargado en el radio");
                 return false;
@@ -1009,7 +959,7 @@ namespace SlimeCorralSpawn.Spawners
 
         internal static void Reset()
         {
-            peers.Clear();anchors.Clear();peerAt=0;
+            peers.Clear();anchors.Clear();peerAt=nextCheckAt=0;nextSpawner=0;
             _spawners.Clear();
             _loaded = false;
             _slot = null;

@@ -746,9 +746,8 @@ namespace SlimeCorralSpawn.SceneBuilder
             {
                 if (p == null || p.Editing || (p.LiveInstanceId != 0 && !p.MissingTerrainCollider)) continue;
                 var offset = p.Position - point;
-                if (!CustomSlimes.OceanWorlds.Allows(p.Position)) continue;
-                if (Mathf.Abs(offset.y) < 100f && offset.x * offset.x + offset.z * offset.z < 100f * 100f &&
-                    PlacedCellStreamer.IsWalkable(p))
+                if (Math.Abs(offset.y) < 100f && offset.x * offset.x + offset.z * offset.z < 100f * 100f &&
+                    CustomSlimes.OceanWorlds.Allows(p.Position) && PlacedCellStreamer.IsWalkable(p))
                     return true;
             }
             return false;
@@ -760,13 +759,17 @@ namespace SlimeCorralSpawn.SceneBuilder
         private static readonly List<PlacedSceneModel> Scan = new();
         private static readonly HashSet<NativeSceneIndex.Source> DeferredSources = new();
         private static bool _scanning, _scanFloors, _scanMissing;
-        private static readonly List<PlacedSceneModel> Plan=new();
+        private static readonly PriorityQueue<PlacedSceneModel,(int,float,int)> Plan=new();
+        private static readonly Queue<NativeSceneIndex.Source> deferredQueue=new();
+        private static readonly Dictionary<(string,string),(string catalogKey,bool native,SceneModelInfo info)> scanModels=new();
         private static int _scanIndex, _planIndex;
         private static void EndScan()
         {
             _scanning=false;
             Scan.Clear();
             DeferredSources.Clear();
+            deferredQueue.Clear();
+            scanModels.Clear();
             availableSources.Clear();
             Plan.Clear();
             _scanIndex=0; _planIndex=-1;
@@ -812,37 +815,41 @@ namespace SlimeCorralSpawn.SceneBuilder
                        (p.Position-_playerPos).sqrMagnitude<=195f*195f && CustomSlimes.OceanWorlds.Allows(p.Position))
                     {
                         var nearby=NativeSceneLoader.Index?.Find(p.Zone,p.Key,p.NativeId);
-                        if(nearby!=null && !nearby.Prefab)DeferredSources.Add(nearby);
+                        if(nearby!=null && !nearby.Prefab && DeferredSources.Add(nearby))deferredQueue.Enqueue(nearby);
                     }
                     continue;
                 }
                 _scanMissing=true;
                 if(retryAt.TryGetValue((p.Zone,p.Key,p.NativeId),out float retry) && now<retry)continue;
-                string ck = p.Zone + "/" + p.Key;
-                var info = SceneModelLibrary.FindExactModel(p.Zone, p.Key);
-                if (info == null && NativeSceneLoader.Index?.Find(p.Zone, p.Key) == null && _terrainIndexChecked.Add(ck))
+                // Repeated grass and rock instances share one catalog lookup per restore pass.
+                if (!scanModels.TryGetValue((p.Zone,p.Key),out var model))
                 {
-                    SceneModelStore.EnsureMapModelIndexed(p.Zone, p.Key);
-                    info = SceneModelLibrary.FindExactModel(p.Zone, p.Key);
+                    string catalogKey=p.Zone+"/"+p.Key;
+                    bool indexed=NativeSceneLoader.Index?.Find(p.Zone,p.Key)!=null;
+                    var info=SceneModelLibrary.FindExactModel(p.Zone,p.Key);
+                    if (info==null && !indexed && _terrainIndexChecked.Add(catalogKey))
+                    {
+                        SceneModelStore.EnsureMapModelIndexed(p.Zone,p.Key);
+                        info=SceneModelLibrary.FindExactModel(p.Zone,p.Key);
+                    }
+                    if (info==null)
+                    {
+                        SceneModelLibrary.SeedFromDisk(p.Zone,p.Key,SceneModelLibrary.Classify(p.Key));
+                        info=SceneModelLibrary.FindModel(p.Zone,p.Key);
+                    }
+                    if (info==null || !SceneModelLibrary.CanSpawn(info))
+                    {
+                        retryAt[(p.Zone,p.Key,p.NativeId)]=now+1.5f;
+                        continue;
+                    }
+                    model=(catalogKey,indexed,info);
+                    scanModels[(p.Zone,p.Key)]=model;
                 }
-                if (info == null)
-                {
-                    SceneModelLibrary.SeedFromDisk(p.Zone, p.Key, SceneModelLibrary.Classify(p.Key));
-                    info = SceneModelLibrary.FindModel(p.Zone, p.Key);
-                }
-                info ??= SceneModelLibrary.FindModel(p.Zone, p.Key);
-                if (info == null || !SceneModelLibrary.CanSpawn(info)){
-                    retryAt[(p.Zone,p.Key,p.NativeId)]=now+1.5f;
-                    continue;
-                }
-                // UNA sola vez por modelo y sesión: RebuildWorkList corre hasta 5 veces por segundo y esto se
-                // llamaba para los ~289 pendientes en cada pasada. Puro trabajo repetido durante la carga.
-                bool walk = PlacedCellStreamer.IsWalkable(p);
-                // En el arranque solo pre-cargar assets de terreno: copiar 700 props retrasa los pisos.
-                bool native = NativeSceneLoader.Index?.Find(p.Zone, p.Key) != null;
+                bool walk=PlacedCellStreamer.IsWalkable(p);
+                var (ck,native,resolved)=model;
                 if (!native && (walk || now - _ctxSince >= 2f))
                 {
-                    if (_ownedChecked.Add(ck)) { try { SceneModelLibrary.EnsureOwnedCopy(info); } catch { } }
+                    if (_ownedChecked.Add(ck)) { try { SceneModelLibrary.EnsureOwnedCopy(resolved); } catch { } }
                 }
                 bool destination = PlacedCellStreamer.IsDestination(p.Position);
                 p.SpawnPriority = walk ? (destination ? 0 : 1) : (destination ? 3 : 4);
@@ -851,24 +858,24 @@ namespace SlimeCorralSpawn.SceneBuilder
                     float reach=PlacedCellStreamer.ExpansionReach(walk,Math.Max(Math.Abs(p.ScaleMul.x),Math.Abs(p.ScaleMul.z)));
                     if(p.SortKey>reach*reach)p.SpawnPriority=walk?2:5;
                 }
-                Plan.Add(p);
+                Plan.Enqueue(p,(p.SpawnPriority,p.SortKey,_scanIndex));
                 if (!native) pendKeys.Add(ck);
             }
             if(_scanIndex<Scan.Count)return false;
-            if(_planIndex<0)
+            // Heap work shares the frame budget with scanning, including the final slice.
+            if(_planIndex<0)_planIndex=0;
+            while(Plan.Count>0)
             {
-                if(Plan.Count>1)Plan.Sort((a,b)=>a.SpawnPriority==b.SpawnPriority
-                    ?a.SortKey.CompareTo(b.SortKey):a.SpawnPriority.CompareTo(b.SpawnPriority));
-                _planIndex=0;
-            }
-            // Resolving every source in a large selection used to happen in the final scan frame.
-            while(_planIndex<Plan.Count)
-            {
-                if((_planIndex&15)==0 && System.Diagnostics.Stopwatch.GetTimestamp()>=end)return false;
-                var candidate=Plan[_planIndex++];
+                if((_planIndex & 7)==0 && System.Diagnostics.Stopwatch.GetTimestamp()>=end)return false;
+                _planIndex++;
+                var candidate=Plan.Dequeue();
                 if(!WaitForSource(candidate))_workList.Add(candidate);
             }
-            foreach(var src in DeferredSources)NativeSceneLoader.JoinPending(src);
+            while(deferredQueue.Count>0)
+            {
+                if(System.Diagnostics.Stopwatch.GetTimestamp()>=end)return false;
+                NativeSceneLoader.JoinPending(deferredQueue.Dequeue());
+            }
             EndScan();
             if (pendKeys.Count == 0) return true;
             // Descomprimir texturas DESPUÉS de spawnear pisos: si lo hacemos ahora, el jugador se cae.

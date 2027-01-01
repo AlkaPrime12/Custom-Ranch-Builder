@@ -21,7 +21,7 @@ try{
         .Single(m=>m.Name==method&&m.GetParameters().Length==args.Length).Invoke(null,args);
     int count=0;
     foreach(var t in all.Where(t=>new[]{"WeatherColors","WorldWeather","WeatherProfile","CorralRegistrationHelper","RanchScreen","OceanWorlds","AreaMapService",
-        "WorldChart","WorldMapLayer","ChartStartup","WorldPortals","SpawnerManager","NaturalNodes","SceneCropHarvest","RanchNetwork","PlacedCellStreamer","GamepadHelper","ModKeybinds",
+        "ExpansionDroneRoutes","SceneArtifactCleanup","SceneBuilderManager","WorldChart","WorldMapLayer","ChartStartup","WorldPortals","SpawnerManager","NaturalNodes","SceneCropHarvest","RanchNetwork","PlacedCellStreamer","GamepadHelper","ModKeybinds",
         "RealPlotFactory","PlotData","SurfaceContact","GardenDriver","SceneBuilderTool","RanchActors","RanchSession",
         "SpawnerMarkerLayer","SpawnerPlaceTool","VirtualCursor","InputHelper","SceneLifetime",
         "ToneShift","ToneTextures","BoxSelection","SceneFinish","SceneSelection","SceneThumbnailRenderer","SceneModelLibrary","SurfaceGrass","NativeSceneLoader","VanillaPlotHider","GrassHider"}.Contains(t.Name))){
@@ -32,6 +32,7 @@ try{
     var api=new[]{"Assembly-CSharp","UnityEngine.VFXModule","UnityEngine.CoreModule"}.SelectMany(n=>
         Assembly.LoadFrom(Path.Combine(game,"MelonLoader/Il2CppAssemblies",n+".dll")).GetTypes()).ToArray();
     foreach(var (type,methods) in new Dictionary<string,string>{
+        ["DroneNavPathfindUtil"]="GeneratePathNodes PathIsBlocked",
         ["VisualEffect"]="HasVector4 HasVector3 GetVector3 GetVector4 SetVector3 SetVector4",
         ["SiloStorage"]="GetRelevantAmmo InitAmmo SetModel InitModel get_Ammo get_AmmoSetReference",
         ["AmmoSlotManager"]="get__ammoModel SetModel",

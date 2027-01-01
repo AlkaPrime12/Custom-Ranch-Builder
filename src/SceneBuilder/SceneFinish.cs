@@ -302,7 +302,7 @@ namespace SlimeCorralSpawn.SceneBuilder
                 }
             }
             if(!draft && p.TintRgb==0 && p.Finish==null)p.Originals=null;
-            if(!draft && p.WalkableTerrain==true)SurfaceGrass.FloorAdded();
+            if(!draft && p.WalkableTerrain==true)SurfaceGrass.FinishChanged(p);
         }
     }
 }

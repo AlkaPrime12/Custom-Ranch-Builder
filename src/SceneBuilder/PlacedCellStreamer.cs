@@ -160,6 +160,16 @@ namespace SlimeCorralSpawn.SceneBuilder
                 parked.Remove(p);
             }
         }
+        internal static void PeerMoved(bool teleport)
+        {
+            // A normal step across a streaming cell doesn't change the active world.
+            if (teleport) { DropDisallowed(); return; }
+            checkParked=0;
+            MarkDirty();
+            if(SceneBuilderManager.Count>PlacedSceneRenderBudget.ResidentCount)
+                SceneBuilderManager.RequestSpawnRebuild();
+        }
+
         internal static void DropDisallowed()
         {
             wake.Clear();checkParked=0;

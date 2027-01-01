@@ -17,6 +17,8 @@ namespace SlimeCorralSpawn.Patches
             if (_harmony != null) return;
             _harmony = ModEntry.Instance.HarmonyInstance;
             SceneLifetime.Install(_harmony);
+            try { ExpansionDroneRoutes.Install(_harmony); }
+            catch(Exception ex){ModEntry.LogErrorOnce("DroneRoutes.Patch",ex);}
             try { PortalViewModel.Install(_harmony); }
             catch(Exception ex){ModEntry.LogErrorOnce("Vacpack.Patch",ex);}
             try { CustomSlimes.ChartStartup.Install(_harmony); }

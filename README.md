@@ -117,6 +117,8 @@ Want the beach without the spawners? Open a standalone expansion and pick **Choo
 
 Pick one or more cells, then use **Original location** or **Choose location**. Confirm with **Add section** if asked. Open **M** to see the new terrain on your map. Sections leave existing builds in place. For missions and their rewards, install the full expansion.
 
+**Ranch drones** can fly over or around a blocked stretch of an expansion. Leave room above the pickup and delivery points so they can climb and land.
+
 <!-- ![Expansion library and installation review](docs/images/expansions.jpg) -->
 
 ---

@@ -13,6 +13,7 @@ namespace SlimeCorralSpawn.SceneBuilder
         private static readonly List<Plant> Plants = new();
         private static readonly HashSet<int> Seen = new();
         private static float _nextTick;
+        private static int remainingPlants, harvestBudget;
         private static int _cursor;
         private static readonly HashSet<string> Unsupported = new(StringComparer.Ordinal);
 
@@ -152,7 +153,7 @@ namespace SlimeCorralSpawn.SceneBuilder
         {
             float now = Time.realtimeSinceStartup;
             if (Plants.Count == 0 || now < _nextTick) return;
-            _nextTick = now + 0.5f;
+            _nextTick = now + .5f;
             var context = SceneContext.Instance;
             if (context == null) return;
             var clock = context.TimeDirector;
@@ -166,10 +167,17 @@ namespace SlimeCorralSpawn.SceneBuilder
             float hour = clock.CurrHour();
             double gameHours = clock.CurrDay() * 24d + hour;
 
-            int scanned = 0, budget = 8;
-            int count = Plants.Count;
-            while (scanned++ < count && budget > 0 && Plants.Count > 0)
+            if (remainingPlants <= 0 || harvestBudget <= 0)
             {
+                remainingPlants=Plants.Count;
+                harvestBudget=8;
+            }
+            // Distant or dormant plants still cost several Unity calls each.
+            long until=System.Diagnostics.Stopwatch.GetTimestamp()+System.Diagnostics.Stopwatch.Frequency/3000;
+            for (int scanned=0; scanned<32 && remainingPlants>0 && harvestBudget>0 && Plants.Count>0; scanned++)
+            {
+                if(scanned>0 && System.Diagnostics.Stopwatch.GetTimestamp()>=until)break;
+                remainingPlants--;
                 if (_cursor >= Plants.Count) _cursor = 0;
                 var plant = Plants[_cursor];
                 if (plant.Root == null || plant.Anchor == null)
@@ -198,7 +206,7 @@ namespace SlimeCorralSpawn.SceneBuilder
                 if (now < plant.WarmupAt || !HarvestClock.IsDue(gameHours, plant.NextHarvestHour)) continue;
 
                 plant.RetryAt = now + 3f;
-                budget--;
+                harvestBudget--;
                 try
                 {
                     var definition = plant.Definition;
@@ -236,7 +244,7 @@ namespace SlimeCorralSpawn.SceneBuilder
                         plant.RipenAt = now + 12f;
                         plant.DropAt = now + 24f;
                         plant.NextHarvestHour = HarvestClock.Next(gameHours, definition.MinSpawnIntervalGameHours, definition.MaxSpawnIntervalGameHours);
-                        if (first || ModDiagnostics.Enabled)
+                        if (ModDiagnostics.Enabled)
                             ModEntry.LogInfo($"[Cultivos] {plant.Root.name}: {made} × {type.name} recolectables.");
                     }
                 }
@@ -245,6 +253,7 @@ namespace SlimeCorralSpawn.SceneBuilder
                     ModEntry.LogErrorOnce("SceneCropHarvest.Produce:" + plant.Root.name, ex);
                 }
             }
+            if (remainingPlants>0 && harvestBudget>0 && Plants.Count>0) _nextTick=now;
         }
 
         private static ResourceCycle.AdditionalRipeness _ripeness;
@@ -474,6 +483,7 @@ namespace SlimeCorralSpawn.SceneBuilder
             Unsupported.Clear();
             Seen.Clear();
             _cursor = 0;
+            remainingPlants=harvestBudget=0;
             _nextTick = 0f;
             try
             {

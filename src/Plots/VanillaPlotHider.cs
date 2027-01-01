@@ -65,6 +65,7 @@ namespace SlimeCorralSpawn.Plots
         private static readonly List<Renderer> Hidden = new List<Renderer>();
 
         private static float _nextScan;
+        private static readonly HashSet<int> PlacedRoots = new();
 
         /// <summary>Lo llama el Update del mod. Barato: solo actúa cada par de segundos.</summary>
         internal static void Tick()
@@ -91,6 +92,10 @@ namespace SlimeCorralSpawn.Plots
                 var plots = UnityEngine.Object.FindObjectsOfType<Il2CppLandPlot>();
                 if (plots == null) return;
 
+                PlacedRoots.Clear();
+                foreach (var pd in PlotData.AllPlots())
+                    if (pd?.LinkedObject != null) PlacedRoots.Add(pd.LinkedObject.GetInstanceID());
+                Hidden.RemoveAll(r=>r==null || r.enabled);
                 foreach (var lp in plots)
                 {
                     if (lp == null) continue;
@@ -165,11 +170,8 @@ namespace SlimeCorralSpawn.Plots
                 var go = lp.gameObject;
                 if (go == null) return true;   // ante la duda, no tocar
 
-                foreach (var pd in PlotData.AllPlots())
-                {
-                    if (pd?.LinkedObject == null) continue;
-                    if (go == pd.LinkedObject || go.transform.IsChildOf(pd.LinkedObject.transform)) return true;
-                }
+                for (var t=go.transform; t!=null; t=t.parent)
+                    if (PlacedRoots.Contains(t.gameObject.GetInstanceID())) return true;
             }
             catch { return true; }
 
